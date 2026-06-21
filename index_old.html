@@ -1,0 +1,2134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoring Officer & SLS - Google Light Glassmorphism</title>
+    <!-- Google Font: Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js for Premium Visualizations -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        :root {
+            --bg-color: #f1f5f9;
+            --orange-primary: #ff6600; /* Sensus Ekonomi Orange */
+            --orange-light: #ff7e2e;
+            --orange-dark: #cc5200;
+            --orange-glow: rgba(255, 102, 0, 0.08);
+            --orange-glow-strong: rgba(255, 102, 0, 0.2);
+            --glass-bg: rgba(255, 255, 255, 0.45);
+            --glass-border: rgba(255, 255, 255, 0.5);
+            --glass-border-hover: rgba(255, 102, 0, 0.25);
+            --text-main: #0f172a; /* Slate 900 */
+            --text-secondary: #334155; /* Slate 700 */
+            --text-muted: #64748b; /* Slate 500 */
+            --card-radius: 20px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            --shadow-soft: 0 8px 32px 0 rgba(15, 23, 42, 0.04), inset 0 1px 1px 0 rgba(255, 255, 255, 0.3);
+            --shadow-hover: 0 16px 40px -10px rgba(255, 102, 0, 0.08), 0 1px 5px rgba(15, 23, 42, 0.02), inset 0 1px 1px 0 rgba(255, 255, 255, 0.4);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #f4f5f6;
+            background-image: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+            padding: 2rem 1.5rem;
+            line-height: 1.5;
+        }
+
+        /* Ambient Glowing Blobs under glass (Apple style multi-colored backgrounds) */
+        .ambient-glow-1 {
+            position: fixed;
+            top: -15%;
+            left: -10%;
+            width: 60vw;
+            height: 60vw;
+            background: radial-gradient(circle, rgba(255, 102, 0, 0.22) 0%, rgba(255, 102, 0, 0.03) 50%, rgba(255, 102, 0, 0) 70%);
+            filter: blur(120px);
+            z-index: -1;
+            pointer-events: none;
+            animation: floatGlow 25s infinite alternate ease-in-out;
+        }
+
+        .ambient-glow-2 {
+            position: fixed;
+            bottom: -20%;
+            right: -10%;
+            width: 60vw;
+            height: 60vw;
+            background: radial-gradient(circle, rgba(251, 191, 36, 0.22) 0%, rgba(251, 191, 36, 0.03) 50%, rgba(251, 191, 36, 0) 70%);
+            filter: blur(140px);
+            z-index: -1;
+            pointer-events: none;
+            animation: floatGlow 28s infinite alternate-reverse ease-in-out;
+        }
+
+        .ambient-glow-3 {
+            position: fixed;
+            top: 40%;
+            left: 30%;
+            width: 50vw;
+            height: 50vw;
+            background: radial-gradient(circle, rgba(255, 153, 51, 0.15) 0%, rgba(255, 153, 51, 0) 70%);
+            filter: blur(130px);
+            z-index: -1;
+            pointer-events: none;
+            animation: floatGlow 22s infinite alternate ease-in-out;
+        }
+
+        @keyframes floatGlow {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(4%, 4%) scale(1.08); }
+        }
+
+        /* Glassmorphic Container */
+        .glass-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        /* Glassmorphic Card Mixin (Apple style) */
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(35px) saturate(210%);
+            -webkit-backdrop-filter: blur(35px) saturate(210%);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--card-radius);
+            box-shadow: var(--shadow-soft);
+            transition: var(--transition);
+        }
+
+        .glass-card:hover {
+            border-color: rgba(255, 102, 0, 0.25);
+            box-shadow: var(--shadow-hover);
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        /* Header Styling */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .brand-section {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .brand-icon {
+            background: linear-gradient(135deg, var(--orange-light), var(--orange-primary));
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 6px 16px rgba(255, 102, 0, 0.2);
+            font-size: 1.5rem;
+            color: #fff;
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            background: linear-gradient(to right, #0f172a, #334155, var(--orange-primary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        header p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-top: 0.1rem;
+        }
+
+        .timestamp-badge {
+            background: rgba(255, 102, 0, 0.06);
+            border: 1px solid rgba(255, 102, 0, 0.15);
+            color: var(--orange-dark);
+            padding: 0.5rem 1rem;
+            border-radius: 99px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.25rem;
+        }
+
+        @media (max-width: 1024px) {
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 550px) {
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .stat-card {
+            padding: 1.25rem 1.5rem;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 120px;
+        }
+
+        .stat-icon {
+            position: absolute;
+            top: 1.25rem;
+            right: 1.25rem;
+            font-size: 1.8rem;
+            color: var(--orange-primary);
+            opacity: 0.12;
+            transition: var(--transition);
+        }
+
+        .stat-card:hover .stat-icon {
+            opacity: 0.25;
+            transform: scale(1.1) rotate(5deg);
+        }
+
+        .stat-label {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: 800;
+            margin-top: 0.25rem;
+            color: var(--text-main);
+            letter-spacing: -0.5px;
+        }
+
+        /* Overall Progress Card Styling */
+        .stat-card.progress-stat {
+            grid-column: span 2;
+            background: radial-gradient(circle at top right, rgba(255, 102, 0, 0.05), transparent), var(--glass-bg);
+            border-color: rgba(255, 102, 0, 0.12);
+        }
+
+        @media (max-width: 1024px) {
+            .stat-card.progress-stat {
+                grid-column: span 2;
+            }
+        }
+
+        @media (max-width: 550px) {
+            .stat-card.progress-stat {
+                grid-column: span 1;
+            }
+        }
+
+        .progress-stat-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+        }
+
+        .overall-progress-bar-container {
+            width: 100%;
+            height: 10px;
+            background: rgba(15, 23, 42, 0.05);
+            border-radius: 99px;
+            overflow: hidden;
+            margin-top: 0.75rem;
+            border: 1px solid rgba(15, 23, 42, 0.03);
+        }
+
+        .overall-progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--orange-primary), var(--orange-light));
+            border-radius: 99px;
+            width: 0%;
+            transition: width 1.2s cubic-bezier(0.1, 0.8, 0.3, 1);
+            box-shadow: 0 0 8px rgba(255, 102, 0, 0.25);
+        }
+
+        .progress-subtext {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 0.4rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* Hierarchical Cascading Filter Card Styles */
+        .filter-card {
+            padding: 1.25rem 1.5rem;
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr auto;
+            gap: 1.5rem;
+            align-items: center;
+        }
+
+        @media (max-width: 768px) {
+            .filter-card {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+        }
+
+        /* Reset Filter Button Styling */
+        .reset-filter-btn {
+            background: rgba(255, 102, 0, 0.05);
+            border: 1px solid rgba(255, 102, 0, 0.15);
+            color: var(--orange-dark);
+            padding: 0.6rem 1.2rem;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: var(--transition);
+            align-self: flex-end;
+            height: 38px;
+            margin-top: 1.45rem;
+            white-space: nowrap;
+        }
+
+        .reset-filter-btn:hover {
+            background: var(--orange-primary);
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(255, 102, 0, 0.15);
+            border-color: var(--orange-primary);
+            transform: translateY(-1px);
+        }
+
+        .reset-filter-btn:active {
+            transform: translateY(0);
+        }
+
+        @media (max-width: 768px) {
+            .reset-filter-btn {
+                margin-top: 0.25rem;
+                width: 100%;
+                align-self: stretch;
+            }
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        .filter-group label {
+            font-size: 0.8rem;
+            font-weight: 800;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .filter-group label i {
+            color: var(--orange-primary);
+        }
+
+        .filter-select {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.45);
+            border-radius: 12px;
+            padding: 0.6rem 1rem;
+            color: var(--text-main);
+            font-family: inherit;
+            font-size: 0.85rem;
+            font-weight: 600;
+            outline: none;
+            cursor: pointer;
+            transition: var(--transition);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml;utf8,<svg fill='%23ff6600' height='24' viewBox='0 0 24 24' width='24' xmlns='http://www.w3.org/2000/svg'><path d='M7 10l5 5 5-5z'/><path d='M0 0h24v24H0z' fill='none'/></svg>");
+            background-repeat: no-repeat;
+            background-position: right 0.75rem center;
+            background-size: 1.25rem;
+            padding-right: 2.2rem;
+        }
+
+        .filter-select:focus {
+            border-color: var(--orange-light);
+            background-color: rgba(255, 255, 255, 0.65);
+            box-shadow: 0 0 10px rgba(255, 102, 0, 0.08);
+        }
+
+        /* Charts Grid Section */
+        .charts-section-card {
+            padding: 1.5rem;
+        }
+
+        .charts-section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--glass-border);
+            padding-bottom: 1rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .charts-section-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .charts-section-title i {
+            color: var(--orange-primary);
+        }
+
+        .charts-tabs {
+            display: flex;
+            gap: 0.5rem;
+            background: rgba(15, 23, 42, 0.04);
+            padding: 0.25rem;
+            border-radius: 10px;
+        }
+
+        .charts-tab-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            padding: 0.4rem 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: var(--transition);
+        }
+
+        .charts-tab-btn.active {
+            background: #fff;
+            color: var(--orange-dark);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        }
+
+        .chart-container-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 900px) {
+            .chart-container-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .chart-wrapper {
+            background: rgba(255, 255, 255, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            border-radius: 14px;
+            padding: 1.25rem;
+            min-height: 320px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .chart-wrapper h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .chart-canvas-container {
+            position: relative;
+            flex-grow: 1;
+            height: 250px;
+            width: 100%;
+        }
+
+        /* Main Workspace Section */
+        .workspace {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 1024px) {
+            .workspace {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Panel Headings and Controls */
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--glass-border);
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .panel-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            color: var(--text-main);
+        }
+
+        .panel-title i {
+            color: var(--orange-primary);
+        }
+
+        .search-box {
+            position: relative;
+            width: 240px;
+        }
+
+        @media (max-width: 500px) {
+            .search-box {
+                width: 100%;
+            }
+        }
+
+        .search-box input {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.45);
+            border-radius: 99px;
+            padding: 0.5rem 1rem 0.5rem 2.2rem;
+            color: var(--text-main);
+            font-family: inherit;
+            font-size: 0.85rem;
+            outline: none;
+            transition: var(--transition);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        .search-box input:focus {
+            border-color: var(--orange-light);
+            background: rgba(255, 255, 255, 0.65);
+            box-shadow: 0 0 10px rgba(255, 102, 0, 0.08);
+        }
+
+        .search-box i {
+            position: absolute;
+            left: 0.9rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+
+        /* Scrollable Area */
+        .scroll-container {
+            max-height: 600px;
+            overflow-y: auto;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        /* Scrollbar Styling */
+        .scroll-container::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .scroll-container::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .scroll-container::-webkit-scrollbar-thumb {
+            background: rgba(15, 23, 42, 0.06);
+            border-radius: 99px;
+        }
+
+        .scroll-container::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 102, 0, 0.25);
+        }
+
+        /* Petugas Card list item (Apple style glass) */
+        .petugas-card {
+            background: rgba(255, 255, 255, 0.22);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            border-radius: 14px;
+            padding: 1.25rem;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.02), inset 0 1px 0 0 rgba(255, 255, 255, 0.25);
+        }
+
+        .petugas-card:hover {
+            background: rgba(255, 255, 255, 0.5);
+            border-color: rgba(255, 102, 0, 0.25);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.03), inset 0 1px 0 0 rgba(255, 255, 255, 0.35);
+        }
+
+        .petugas-card.active {
+            background: rgba(255, 102, 0, 0.06);
+            border-color: var(--orange-primary);
+            box-shadow: 0 8px 25px rgba(255, 102, 0, 0.08), inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
+        }
+
+        .petugas-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .petugas-name {
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: var(--text-main);
+            word-break: break-all;
+            margin-right: 0.5rem;
+        }
+
+        .petugas-badge {
+            background: rgba(15, 23, 42, 0.04);
+            border: 1px solid rgba(15, 23, 42, 0.05);
+            color: var(--text-secondary);
+            padding: 0.2rem 0.6rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .petugas-card.active .petugas-badge {
+            background: rgba(255, 102, 0, 0.1);
+            border-color: rgba(255, 102, 0, 0.15);
+            color: var(--orange-dark);
+        }
+
+        .petugas-card-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+            text-align: center;
+        }
+
+        .mini-stat {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 0.35rem 0.5rem;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            box-shadow: inset 0 0.5px 0.5px rgba(255, 255, 255, 0.2);
+        }
+
+        .mini-stat-label {
+            color: var(--text-muted);
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            margin-bottom: 0.15rem;
+            font-weight: 500;
+        }
+
+        .mini-stat-val {
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        /* Progress Bar in lists */
+        .progress-section {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .progress-bar-wrapper {
+            flex-grow: 1;
+            height: 8px;
+            background: rgba(15, 23, 42, 0.05);
+            border-radius: 99px;
+            overflow: hidden;
+            border: 1px solid rgba(15, 23, 42, 0.02);
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--orange-primary), var(--orange-light));
+            border-radius: 99px;
+            width: 0%;
+            transition: width 0.8s cubic-bezier(0.1, 0.8, 0.3, 1);
+            box-shadow: 0 0 4px rgba(255, 102, 0, 0.1);
+        }
+
+        .progress-pct {
+            font-weight: 800;
+            font-size: 0.85rem;
+            color: var(--orange-dark);
+            min-width: 42px;
+            text-align: right;
+        }
+
+        /* SLS Panel specific styling (Apple style glass) */
+        .sls-card {
+            background: rgba(255, 255, 255, 0.22);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            border-radius: 14px;
+            padding: 1.25rem;
+            transition: var(--transition);
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.02), inset 0 1px 0 0 rgba(255, 255, 255, 0.25);
+        }
+ 
+        .sls-card:hover {
+            border-color: rgba(255, 102, 0, 0.25);
+            background: rgba(255, 255, 255, 0.5);
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.03), inset 0 1px 0 0 rgba(255, 255, 255, 0.35);
+        }
+
+        .sls-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(15, 23, 42, 0.05);
+            padding-bottom: 0.75rem;
+            margin-bottom: 0.75rem;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .sls-code {
+            font-weight: 800;
+            font-size: 1.05rem;
+            letter-spacing: 0.5px;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .sls-code i {
+            font-size: 0.9rem;
+            color: var(--orange-primary);
+        }
+
+        .sls-officer {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+            max-width: 250px;
+            word-break: break-all;
+            text-align: right;
+        }
+
+        /* Status Grid Breakdown */
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.5rem;
+            margin-top: 0.75rem;
+        }
+
+        @media (max-width: 480px) {
+            .status-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .status-item {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            padding: 0.4rem;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            box-shadow: inset 0 0.5px 0.5px rgba(255, 255, 255, 0.2);
+        }
+
+        .status-name {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            font-weight: 600;
+            text-transform: uppercase;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 0.15rem;
+        }
+
+        .status-val {
+            font-weight: 700;
+            font-size: 0.85rem;
+            color: var(--text-main);
+        }
+
+        /* Colors for different statuses */
+        .val-approved { color: #16a34a; } /* Green */
+        .val-submitted { color: #2563eb; } /* Blue */
+        .val-draft { color: #d97706; } /* Amber */
+        .val-open { color: #64748b; } /* Slate */
+        .val-rejected { color: #dc2626; } /* Red */
+
+        /* Info section */
+        .info-panel {
+            padding: 1.25rem;
+            margin-top: 1rem;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            background: rgba(255, 102, 0, 0.01);
+            border: 1px dashed rgba(255, 102, 0, 0.2);
+            border-radius: 14px;
+            display: flex;
+            align-items: flex-start;
+            gap: 0.75rem;
+        }
+
+        .info-panel i {
+            color: var(--orange-primary);
+            font-size: 1.1rem;
+            margin-top: 0.1rem;
+        }
+
+        .info-title {
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 0.25rem;
+        }
+
+        /* Progress Table Styles (dynamic detail content) */
+        .progress-table-container {
+            overflow-x: auto;
+            width: 100%;
+        }
+
+        .progress-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        .progress-table th {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding: 0.75rem 1rem;
+            border-bottom: 2px solid rgba(15, 23, 42, 0.08);
+        }
+
+        .progress-table td {
+            padding: 0.85rem 1rem;
+            border-bottom: 1px solid rgba(15, 23, 42, 0.05);
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            vertical-align: middle;
+            font-weight: 500;
+        }
+
+        .progress-table tr {
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .progress-table tr:hover td {
+            background: rgba(255, 102, 0, 0.03);
+            color: var(--text-main);
+        }
+
+        /* Footer Styling */
+        .footer-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 2rem;
+        }
+
+        @media (max-width: 768px) {
+            .footer-grid {
+                grid-template-columns: 1fr;
+                gap: 1.5rem;
+            }
+            footer {
+                padding: 1.5rem !important;
+                align-items: center;
+                text-align: center;
+            }
+            footer .footer-grid div {
+                align-items: center !important;
+            }
+            footer .footer-grid p {
+                text-align: center !important;
+                margin: 0 auto;
+            }
+            footer div:last-child {
+                flex-direction: column;
+                align-items: center;
+            }
+        }
+
+        /* 5-Column Stats Grid */
+        .stats-grid-5 {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 1.25rem;
+        }
+
+        @media (max-width: 1200px) {
+            .stats-grid-5 {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .stats-grid-5 {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 0.75rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .stats-grid-5 {
+                grid-template-columns: 1fr;
+                gap: 0.75rem;
+            }
+        }
+
+        /* General Device Responsiveness Adjustments */
+        @media (max-width: 768px) {
+            .stats-grid {
+                grid-template-columns: 1fr;
+                gap: 0.75rem;
+            }
+            .stat-card.progress-stat {
+                grid-column: span 1;
+            }
+        }
+
+        @media (max-width: 640px) {
+            body {
+                padding: 1rem 0.75rem;
+            }
+            header {
+                padding: 1rem 1.25rem;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 0.75rem;
+            }
+            .brand-section {
+                gap: 0.75rem;
+            }
+            .brand-icon {
+                width: 40px;
+                height: 40px;
+                font-size: 1.2rem;
+            }
+            h1 {
+                font-size: 1.4rem;
+            }
+            header p {
+                font-size: 0.8rem;
+            }
+            .timestamp-badge {
+                font-size: 0.75rem;
+                padding: 0.4rem 0.75rem;
+                width: 100%;
+                justify-content: center;
+            }
+            .filter-card {
+                padding: 1rem;
+                gap: 0.75rem;
+            }
+            .charts-section-card {
+                padding: 1rem;
+            }
+            .charts-section-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 0.75rem;
+            }
+            .charts-tabs {
+                width: 100%;
+                display: flex;
+            }
+            .charts-tab-btn {
+                flex-grow: 1;
+                text-align: center;
+                padding: 0.5rem;
+            }
+            .chart-wrapper {
+                padding: 1rem;
+                min-height: 280px;
+            }
+            .chart-canvas-container {
+                height: 200px;
+            }
+            .panel-header {
+                padding: 1rem;
+                gap: 0.75rem;
+            }
+            .scroll-container {
+                padding: 0.75rem;
+                max-height: 500px;
+            }
+            .progress-table th, .progress-table td {
+                padding: 0.6rem 0.5rem;
+                font-size: 0.8rem;
+            }
+            .progress-pct {
+                font-size: 0.75rem;
+                min-width: 35px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Ambient glowing backgrounds -->
+    <div class="ambient-glow-1"></div>
+    <div class="ambient-glow-2"></div>
+    <div class="ambient-glow-3"></div>
+
+    <div class="glass-container">
+        
+        <!-- Header -->
+        <header class="glass-card">
+            <div class="brand-section">
+                <div class="brand-icon">
+                    <i class="fa-solid fa-square-poll-vertical"></i>
+                </div>
+                <div>
+                    <h1>Monitoring Lapangan SE 2026 BPS Kabupaten Barru</h1>
+                    <p>Dashboard Pemantauan Sensus Ekonomi</p>
+                </div>
+            </div>
+            <div class="timestamp-badge" id="dashboard-timestamp">
+                <i class="fa-regular fa-clock"></i>
+                <span>Memuat data...</span>
+            </div>
+        </header>
+
+        <!-- Stats Grid (Row 1: Primary Target Summary) -->
+        <div class="stats-grid">
+            <div class="glass-card stat-card">
+                <i class="fa-solid fa-user-gear stat-icon"></i>
+                <span class="stat-label">Total Petugas</span>
+                <span class="stat-value" id="stat-total-petugas">0</span>
+            </div>
+
+            <div class="glass-card stat-card">
+                <i class="fa-solid fa-map-location stat-icon"></i>
+                <span class="stat-label">Total SLS/Wilayah</span>
+                <span class="stat-value" id="stat-total-sls">0</span>
+            </div>
+
+            <div class="glass-card stat-card">
+                <i class="fa-solid fa-clipboard-list stat-icon"></i>
+                <span class="stat-label">Total Target</span>
+                <span class="stat-value" id="stat-total-target">0</span>
+            </div>
+
+            <div class="glass-card stat-card progress-stat">
+                <div class="progress-stat-header">
+                    <span class="stat-label">Progress Pengerjaan</span>
+                    <span class="stat-value" id="stat-overall-pct" style="color: var(--orange-primary);">0%</span>
+                </div>
+                <div class="overall-progress-bar-container">
+                    <div class="overall-progress-bar-fill" id="stat-overall-bar"></div>
+                </div>
+                <div class="progress-subtext">
+                    <span id="stat-progress-ratio">0 / 0 dokumen</span>
+                    <span>Status selain OPEN & DRAFT</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats Grid (Row 2: Status Breakdown Summary) -->
+        <div class="stats-grid-5" style="margin-top: -0.75rem;">
+            <div class="glass-card stat-card" style="min-height: 100px; padding: 1rem 1.25rem;">
+                <i class="fa-solid fa-folder-open stat-icon" style="font-size: 1.5rem;"></i>
+                <span class="stat-label" style="font-size: 0.75rem;">Total Open</span>
+                <span class="stat-value" id="stat-total-open" style="font-size: 1.5rem; color: var(--text-secondary);">0</span>
+            </div>
+
+            <div class="glass-card stat-card" style="min-height: 100px; padding: 1rem 1.25rem;">
+                <i class="fa-solid fa-pen-to-square stat-icon" style="font-size: 1.5rem; color: #d97706;"></i>
+                <span class="stat-label" style="font-size: 0.75rem;">Total Draft</span>
+                <span class="stat-value" id="stat-total-draft" style="font-size: 1.5rem; color: #d97706;">0</span>
+            </div>
+
+            <div class="glass-card stat-card" style="min-height: 100px; padding: 1rem 1.25rem;">
+                <i class="fa-solid fa-paper-plane stat-icon" style="font-size: 1.5rem; color: #2563eb;"></i>
+                <span class="stat-label" style="font-size: 0.75rem;">Total Submitted</span>
+                <span class="stat-value" id="stat-total-submitted" style="font-size: 1.5rem; color: #2563eb;">0</span>
+            </div>
+
+            <div class="glass-card stat-card" style="min-height: 100px; padding: 1rem 1.25rem;">
+                <i class="fa-solid fa-circle-check stat-icon" style="font-size: 1.5rem; color: #16a34a;"></i>
+                <span class="stat-label" style="font-size: 0.75rem;">Total Approved</span>
+                <span class="stat-value" id="stat-total-approved" style="font-size: 1.5rem; color: #16a34a;">0</span>
+            </div>
+
+            <div class="glass-card stat-card" style="min-height: 100px; padding: 1rem 1.25rem;">
+                <i class="fa-solid fa-circle-xmark stat-icon" style="font-size: 1.5rem; color: #dc2626;"></i>
+                <span class="stat-label" style="font-size: 0.75rem;">Total Rejected</span>
+                <span class="stat-value" id="stat-total-rejected" style="font-size: 1.5rem; color: #dc2626;">0</span>
+            </div>
+        </div>
+
+        <!-- Hierarchical Cascading Filter Card -->
+        <div class="glass-card filter-card">
+            <div class="filter-group">
+                <label for="filter-kecamatan"><i class="fa-solid fa-map"></i> Pilih Kecamatan</label>
+                <select id="filter-kecamatan" class="filter-select" onchange="onKecamatanChange()">
+                    <option value="">Semua Kecamatan</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label for="filter-desa"><i class="fa-solid fa-tree-city"></i> Pilih Desa / Kelurahan</label>
+                <select id="filter-desa" class="filter-select" onchange="onDesaChange()">
+                    <option value="">Semua Desa / Kelurahan</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="filter-petugas"><i class="fa-solid fa-user-tie"></i> Pilih Petugas</label>
+                <select id="filter-petugas" class="filter-select" onchange="onPetugasChange()">
+                    <option value="">Semua Petugas</option>
+                </select>
+            </div>
+
+            <button class="reset-filter-btn" onclick="resetFilters()">
+                <i class="fa-solid fa-filter-circle-xmark"></i>
+                Reset Filter
+            </button>
+        </div>
+
+        <!-- Charts Dashboard Section -->
+        <div class="glass-card charts-section-card">
+            <div class="charts-section-header">
+                <div class="charts-section-title">
+                    <i class="fa-solid fa-chart-simple"></i>
+                    Analisis Visual & Ranking
+                </div>
+                <div class="charts-tabs">
+                    <button class="charts-tab-btn active" onclick="switchChartTab('petugas')">Analisis Petugas</button>
+                    <button class="charts-tab-btn" onclick="switchChartTab('sls')">Analisis Wilayah (SLS)</button>
+                </div>
+            </div>
+
+            <!-- Petugas Tab Charts -->
+            <div class="chart-container-grid" id="charts-petugas-grid">
+                <div class="chart-wrapper">
+                    <h3>Top 10 Petugas (Progress Tertinggi) <i class="fa-solid fa-arrow-trend-up" style="color: #16a34a;"></i></h3>
+                    <div class="chart-canvas-container">
+                        <canvas id="chart-top-petugas"></canvas>
+                    </div>
+                </div>
+                <div class="chart-wrapper">
+                    <h3>Bottom 10 Petugas (Progress Terendah) <i class="fa-solid fa-arrow-trend-down" style="color: #dc2626;"></i></h3>
+                    <div class="chart-canvas-container">
+                        <canvas id="chart-bottom-petugas"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SLS Tab Charts -->
+            <div class="chart-container-grid" id="charts-sls-grid" style="display: none;">
+                <div class="chart-wrapper">
+                    <h3>Top 10 SLS (Progress Tertinggi) <i class="fa-solid fa-arrow-up-wide-short" style="color: #16a34a;"></i></h3>
+                    <div class="chart-canvas-container">
+                        <canvas id="chart-top-sls"></canvas>
+                    </div>
+                </div>
+                <div class="chart-wrapper">
+                    <h3>Bottom 10 SLS (Progress Terendah) <i class="fa-solid fa-arrow-down-wide-short" style="color: #dc2626;"></i></h3>
+                    <div class="chart-canvas-container">
+                        <canvas id="chart-bottom-sls"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Workspace (Daftar & Rincian) -->
+        <div class="workspace">
+            
+            <!-- Left Panel: Petugas -->
+            <div class="glass-card" style="display: flex; flex-direction: column;">
+                <div class="panel-header">
+                    <div class="panel-title" id="petugas-panel-title">
+                        <i class="fa-solid fa-user-tie"></i>
+                        Daftar Petugas
+                    </div>
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="petugas-search" placeholder="Cari nama atau email petugas...">
+                    </div>
+                </div>
+                <div class="scroll-container" id="petugas-list-container" style="flex-grow: 1;">
+                    <!-- Dynamic List of Petugas -->
+                </div>
+            </div>
+
+            <!-- Right Panel: SLS / Regions (Changes dynamically) -->
+            <div class="glass-card" style="display: flex; flex-direction: column;">
+                <div class="panel-header">
+                    <div class="panel-title" id="sls-panel-title">
+                        <i class="fa-solid fa-location-crosshairs"></i>
+                        Rincian Wilayah & Progres
+                    </div>
+                    <div class="search-box" id="sls-search-wrapper" style="display: none;">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="sls-search" placeholder="Cari SLS atau nama desa...">
+                    </div>
+                </div>
+
+                <div class="scroll-container" id="sls-list-container" style="flex-grow: 1;">
+                    <!-- Dynamic List of SLS or Summary Table -->
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Bottom Informational Card -->
+        <!-- <div class="glass-card" style="padding: 1.5rem;">
+            <div class="info-panel">
+                <i class="fa-solid fa-circle-info"></i>
+                <div>
+                    <div class="info-title">Metodologi & Data Sensus Ekonomi</div>
+                    <p>Dashboard ini didesain khusus menggunakan skema warna **Orange SE** untuk mempermudah monitoring sensus. Persentase progress dihitung berdasarkan jumlah dokumen yang statusnya <strong>selain OPEN dan DRAFT</strong>.</p>
+                    <p style="margin-top: 0.5rem; font-size: 0.8rem;">Status yang masuk perhitungan progress: <em>SUBMITTED BY Pencacah, APPROVED BY Pengawas, REJECTED BY Pengawas, REVOKED BY Pengawas, SUBMITTED RESPONDENT, dan REJECTED BY Admin Kabupaten</em>.</p>
+                </div>
+            </div>
+        </div> -->
+
+        <!-- Iconic Footer -->
+        <footer class="glass-card" style="padding: 2rem; margin-top: 1rem; display: flex; flex-direction: column; gap: 1.5rem;">
+            <div class="footer-grid">
+                <!-- Column 1: Branding -->
+                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                        <div style="background: linear-gradient(135deg, var(--orange-light), var(--orange-primary)); width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(255, 102, 0, 0.2); color: #fff; font-size: 1.1rem;">
+                            <i class="fa-solid fa-chart-line"></i>
+                        </div>
+                        <span style="font-weight: 700; font-size: 1.1rem; background: linear-gradient(to right, #0f172a, var(--orange-primary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">SE2026 BPS Kabupaten Barru</span>
+                    </div>
+                    <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.6; max-width: 450px;">
+                        Mengawal pendaftaran lapangan Sensus Ekonomi 2026 secara akurat, transparan, dan terpercaya. Data berkualitas, bangsa berdaulat.
+                    </p>
+                </div>
+
+                <!-- Column 2: Hubungi Kami -->
+                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                    <span style="font-weight: 700; font-size: 0.85rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px;">Hubungi Kami</span>
+                    <div style="display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.85rem; color: var(--text-secondary);">
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <i class="fa-solid fa-map-pin" style="color: var(--orange-primary); width: 14px;"></i>
+                            <span>Jl. Sultan Hasanuddin No. 37, Barru</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <i class="fa-solid fa-envelope" style="color: var(--orange-primary); width: 14px;"></i>
+                            <a href="mailto:bps7310@bps.go.id" style="color: inherit; text-decoration: none; transition: var(--transition);" onmouseover="this.style.color='var(--orange-primary)'" onmouseout="this.style.color='inherit'">bps7310@bps.go.id</a>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <i class="fa-solid fa-globe" style="color: var(--orange-primary); width: 14px;"></i>
+                            <a href="https://barrukab.bps.go.id" target="_blank" style="color: inherit; text-decoration: none; transition: var(--transition);" onmouseover="this.style.color='var(--orange-primary)'" onmouseout="this.style.color='inherit'">barrukab.bps.go.id</a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Column 3: Jejaring Sosial -->
+                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                    <span style="font-weight: 700; font-size: 0.85rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px;">Media Sosial</span>
+                    <div style="display: flex; gap: 0.75rem;">
+                        <a href="https://instagram.com/bpskabbarru" target="_blank" style="background: rgba(255, 102, 0, 0.05); width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--text-secondary); font-size: 1.1rem; border: 1px solid rgba(255, 102, 0, 0.1); transition: var(--transition); text-decoration: none;" onmouseover="this.style.background='var(--orange-primary)'; this.style.color='#fff'; this.style.transform='translateY(-3px) scale(1.05)'" onmouseout="this.style.background='rgba(255, 102, 0, 0.05)'; this.style.color='var(--text-secondary)'; this.style.transform='none'">
+                            <i class="fa-brands fa-instagram"></i>
+                        </a>
+                        <a href="https://facebook.com/bpskabbarru" target="_blank" style="background: rgba(255, 102, 0, 0.05); width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--text-secondary); font-size: 1.1rem; border: 1px solid rgba(255, 102, 0, 0.1); transition: var(--transition); text-decoration: none;" onmouseover="this.style.background='var(--orange-primary)'; this.style.color='#fff'; this.style.transform='translateY(-3px) scale(1.05)'" onmouseout="this.style.background='rgba(255, 102, 0, 0.05)'; this.style.color='var(--text-secondary)'; this.style.transform='none'">
+                            <i class="fa-brands fa-facebook-f"></i>
+                        </a>
+                        <a href="https://youtube.com/@bpskabupatenbarru" target="_blank" style="background: rgba(255, 102, 0, 0.05); width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--text-secondary); font-size: 1.1rem; border: 1px solid rgba(255, 102, 0, 0.1); transition: var(--transition); text-decoration: none;" onmouseover="this.style.background='var(--orange-primary)'; this.style.color='#fff'; this.style.transform='translateY(-3px) scale(1.05)'" onmouseout="this.style.background='rgba(255, 102, 0, 0.05)'; this.style.color='var(--text-secondary)'; this.style.transform='none'">
+                            <i class="fa-brands fa-youtube"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Copyright -->
+            <div style="border-top: 1px solid rgba(15, 23, 42, 0.05); padding-top: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; font-size: 0.8rem; color: var(--text-muted);">
+                <span>&copy; 2026 - Tim IT 🧑🏻‍🦱 -  Badan Pusat Statistik Kabupaten Barru. Hak Cipta Dilindungi.</span>
+                <span style="display: flex; align-items: center; gap: 0.25rem;">Made with <i class="fa-solid fa-heart" style="color: var(--orange-primary);"></i> for Sensus Ekonomi 2026</span>
+            </div>
+        </footer>
+
+    </div>
+
+    <!-- Inject data dynamically -->
+    <script src="data/json/latest_data.js"></script>
+
+    <script>
+        // Global State
+        let activeKecamatan = "";
+        let activeDesa = "";
+        let activePetugas = "";
+
+        let petugasSearchQuery = "";
+        let slsSearchQuery = "";
+        let instantiatedCharts = {};
+
+        // Safe fetch from global variables
+        const petugasData = window.PETUGAS_DATA || [];
+        const slsData = window.SLS_DATA || [];
+
+        // Formatting Helpers
+        function formatNumber(num) {
+            return num.toLocaleString('id-ID');
+        }
+
+        function calculateProgressPercent(total, open, draft) {
+            if (!total || total === 0) return 0;
+            const progress = total - (open || 0) - (draft || 0);
+            return Math.max(0, Math.min(100, (progress / total) * 100));
+        }
+
+        // Tab Switcher for Charts
+        function switchChartTab(tab) {
+            const petGrid = document.getElementById("charts-petugas-grid");
+            const slsGrid = document.getElementById("charts-sls-grid");
+            const buttons = document.querySelectorAll(".charts-tab-btn");
+
+            buttons.forEach(btn => btn.classList.remove("active"));
+
+            if (tab === "petugas") {
+                petGrid.style.display = "grid";
+                slsGrid.style.display = "none";
+                buttons[0].classList.add("active");
+            } else {
+                petGrid.style.display = "none";
+                slsGrid.style.display = "grid";
+                buttons[1].classList.add("active");
+                // Trigger resizing of charts
+                setTimeout(() => {
+                    if (instantiatedCharts.topSls) instantiatedCharts.topSls.resize();
+                    if (instantiatedCharts.bottomSls) instantiatedCharts.bottomSls.resize();
+                }, 50);
+            }
+        }
+
+        // Dropdown Cascade Operations
+        function populateFilters() {
+            const kecSelect = document.getElementById("filter-kecamatan");
+            
+            // 1. Get unique Kecamatans from slsData
+            const kecamatans = [...new Set(slsData.map(s => s.nmkec).filter(Boolean))].sort();
+            
+            kecSelect.innerHTML = '<option value="">Semua Kecamatan</option>';
+            kecamatans.forEach(kec => {
+                kecSelect.innerHTML += `<option value="${kec}">${kec}</option>`;
+            });
+
+            // Populate Desa and Petugas based on current state
+            updateDesaDropdown();
+            updatePetugasDropdown();
+        }
+
+        function updateDesaDropdown() {
+            const desaSelect = document.getElementById("filter-desa");
+            
+            // Filter sls data by active Kecamatan
+            let sourceData = slsData;
+            if (activeKecamatan) {
+                sourceData = slsData.filter(s => s.nmkec === activeKecamatan);
+            }
+
+            const desas = [...new Set(sourceData.map(s => s.nmdesa).filter(Boolean))].sort();
+            
+            desaSelect.innerHTML = '<option value="">Semua Desa / Kelurahan</option>';
+            desas.forEach(desa => {
+                desaSelect.innerHTML += `<option value="${desa}">${desa}</option>`;
+            });
+
+            desaSelect.value = activeDesa;
+        }
+
+        function updatePetugasDropdown() {
+            const petugasSelect = document.getElementById("filter-petugas");
+            
+            // Filter SLS data based on selected location
+            let sourceData = slsData;
+            if (activeKecamatan) {
+                sourceData = sourceData.filter(s => s.nmkec === activeKecamatan);
+            }
+            if (activeDesa) {
+                sourceData = sourceData.filter(s => s.nmdesa === activeDesa);
+            }
+
+            // Get unique active officers in the filtered area
+            const activeEmails = new Set(sourceData.map(s => s.username).filter(Boolean));
+            const filteredPetugas = petugasData.filter(p => activeEmails.has(p.username));
+
+            // Sort by real name
+            filteredPetugas.sort((a, b) => (a.real_name || a.username).localeCompare(b.real_name || b.username));
+
+            petugasSelect.innerHTML = '<option value="">Semua Petugas</option>';
+            filteredPetugas.forEach(p => {
+                const displayName = p.real_name ? `${p.real_name} (${p.username.split('@')[0]})` : p.username;
+                petugasSelect.innerHTML += `<option value="${p.username}">${displayName}</option>`;
+            });
+
+            petugasSelect.value = activePetugas;
+        }
+
+        // Change Event Handlers
+        function onKecamatanChange() {
+            const val = document.getElementById("filter-kecamatan").value;
+            activeKecamatan = val;
+            activeDesa = "";
+            activePetugas = "";
+            
+            // Clear search query
+            petugasSearchQuery = "";
+            document.getElementById("petugas-search").value = "";
+            
+            updateDesaDropdown();
+            updatePetugasDropdown();
+            updateDashboardData();
+        }
+
+        function onDesaChange() {
+            const val = document.getElementById("filter-desa").value;
+            activeDesa = val;
+            activePetugas = "";
+
+            // Clear search query
+            petugasSearchQuery = "";
+            document.getElementById("petugas-search").value = "";
+
+            updatePetugasDropdown();
+            updateDashboardData();
+        }
+
+        function onPetugasChange() {
+            const val = document.getElementById("filter-petugas").value;
+            activePetugas = val;
+
+            // Clear search query
+            petugasSearchQuery = "";
+            document.getElementById("petugas-search").value = "";
+
+            updateDashboardData();
+        }
+
+        function resetFilters() {
+            activeKecamatan = "";
+            activeDesa = "";
+            activePetugas = "";
+
+            // Clear search query
+            petugasSearchQuery = "";
+            document.getElementById("petugas-search").value = "";
+
+            // Reset dropdown elements
+            document.getElementById("filter-kecamatan").value = "";
+            updateDesaDropdown();
+            updatePetugasDropdown();
+            
+            updateDashboardData();
+        }
+
+        // Get currently filtered datasets based on cascading state
+        function getFilteredData() {
+            let filteredSls = slsData;
+            let filteredPetugas = petugasData;
+
+            // Apply location filters to SLS
+            if (activeKecamatan) {
+                filteredSls = filteredSls.filter(s => s.nmkec === activeKecamatan);
+            }
+            if (activeDesa) {
+                filteredSls = filteredSls.filter(s => s.nmdesa === activeDesa);
+            }
+            if (activePetugas) {
+                filteredSls = filteredSls.filter(s => s.username === activePetugas);
+            }
+
+            // Sync Petugas list with active locations/officer filter
+            if (activePetugas) {
+                filteredPetugas = petugasData.filter(p => p.username === activePetugas);
+            } else {
+                const activeEmails = new Set(filteredSls.map(s => s.username));
+                filteredPetugas = petugasData.filter(p => activeEmails.has(p.username));
+            }
+
+            return { filteredSls, filteredPetugas };
+        }
+
+        // Refresh entire dashboard statistics, lists, tables, charts
+        function updateDashboardData() {
+            const { filteredSls, filteredPetugas } = getFilteredData();
+
+            // 1. Calculate and update stats row 1
+            const totalPetugas = filteredPetugas.length;
+            const totalSls = filteredSls.length;
+
+            let totalTarget = 0;
+            let totalOpen = 0;
+            let totalDraft = 0;
+            let totalSubmitted = 0;
+            let totalApproved = 0;
+            let totalRejected = 0;
+
+            // Aggregate totals from filtered SLS dataset to keep stats exactly correct for maps/village targets
+            filteredSls.forEach(s => {
+                totalTarget += (s.totalRegion || 0);
+                totalOpen += (s.OPEN || 0);
+                totalDraft += (s.DRAFT || 0);
+                totalSubmitted += (s["SUBMITTED BY Pencacah"] || 0) + (s["SUBMITTED RESPONDENT"] || 0);
+                totalApproved += (s["APPROVED BY Pengawas"] || 0);
+                totalRejected += (s["REJECTED BY Pengawas"] || 0) + (s["REJECTED BY Admin Kabupaten"] || 0);
+            });
+
+            const overallProgress = totalTarget - totalOpen - totalDraft;
+            const overallPct = calculateProgressPercent(totalTarget, totalOpen, totalDraft);
+
+            document.getElementById("stat-total-petugas").textContent = formatNumber(totalPetugas);
+            document.getElementById("stat-total-sls").textContent = formatNumber(totalSls);
+            document.getElementById("stat-total-target").textContent = formatNumber(totalTarget);
+            
+            document.getElementById("stat-overall-pct").textContent = `${overallPct.toFixed(2)}%`;
+            document.getElementById("stat-overall-bar").style.width = `${overallPct}%`;
+            document.getElementById("stat-progress-ratio").textContent = `${formatNumber(overallProgress)} / ${formatNumber(totalTarget)} selesai`;
+
+            // 2. Render stats row 2
+            document.getElementById("stat-total-open").textContent = formatNumber(totalOpen);
+            document.getElementById("stat-total-draft").textContent = formatNumber(totalDraft);
+            document.getElementById("stat-total-submitted").textContent = formatNumber(totalSubmitted);
+            document.getElementById("stat-total-approved").textContent = formatNumber(totalApproved);
+            document.getElementById("stat-total-rejected").textContent = formatNumber(totalRejected);
+
+            // 3. Render lists and details
+            renderPetugasList();
+            renderRightPanel();
+            renderCharts();
+        }
+
+        // Helper to get officer locations
+        function getOfficerLocations(username) {
+            const officerSls = slsData.filter(s => s.username === username);
+            const locs = [...new Set(officerSls.map(s => {
+                if (s.nmkec && s.nmdesa) {
+                    return `${s.nmkec} (${s.nmdesa})`;
+                }
+                return s.nmkec || s.nmdesa || "";
+            }).filter(Boolean))];
+            return locs.join(", ") || "Lokasi tidak diketahui";
+        }
+
+        // Render Petugas List
+        function renderPetugasList() {
+            const container = document.getElementById("petugas-list-container");
+            const titleEl = document.getElementById("petugas-panel-title");
+            container.innerHTML = "";
+
+            const { filteredPetugas } = getFilteredData();
+
+            // Set context-aware title
+            if (petugasSearchQuery) {
+                titleEl.innerHTML = `<i class="fa-solid fa-magnifying-glass"></i> Hasil Pencarian Petugas`;
+            } else if (activeDesa) {
+                titleEl.innerHTML = `<i class="fa-solid fa-user-tie"></i> Petugas di Desa ${activeDesa}`;
+            } else if (activeKecamatan) {
+                titleEl.innerHTML = `<i class="fa-solid fa-user-tie"></i> Petugas di Kec. ${activeKecamatan}`;
+            } else {
+                titleEl.innerHTML = `<i class="fa-solid fa-user-tie"></i> Daftar Petugas`;
+            }
+
+            // Apply text query filter globally if searching, otherwise use current filtered list
+            const sourceList = petugasSearchQuery ? petugasData : filteredPetugas;
+            const searchFiltered = sourceList.filter(p => 
+                (p.real_name || "").toLowerCase().includes(petugasSearchQuery) ||
+                (p.username || "").toLowerCase().includes(petugasSearchQuery)
+            );
+
+            if (searchFiltered.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fa-solid fa-user-slash"></i>
+                        <span>Tidak ada petugas ditemukan</span>
+                    </div>
+                `;
+                return;
+            }
+
+            // Sort alphabetically by real name
+            searchFiltered.sort((a, b) => (a.real_name || a.username).localeCompare(b.real_name || b.username));
+
+            searchFiltered.forEach(p => {
+                const pct = calculateProgressPercent(p.total, p.OPEN, p.DRAFT);
+                const isActive = activePetugas === p.username;
+
+                // Calculate other status counts
+                const submittedCount = (p["SUBMITTED BY Pencacah"] || 0) + (p["SUBMITTED RESPONDENT"] || 0);
+                const approvedCount = p["APPROVED BY Pengawas"] || 0;
+                const rejectedCount = (p["REJECTED BY Pengawas"] || 0) + (p["REJECTED BY Admin Kabupaten"] || 0);
+
+                const card = document.createElement("div");
+                card.className = `petugas-card ${isActive ? 'active' : ''}`;
+                card.onclick = () => selectPetugasListItem(p.username);
+
+                card.innerHTML = `
+                    <div class="petugas-card-header">
+                        <div class="petugas-name" title="${p.username}">${p.real_name || p.username}</div>
+                        <div class="petugas-badge">${p.role || 'Pencacah'}</div>
+                    </div>
+                    <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: -0.25rem; margin-bottom: 0.25rem; word-break: break-all;">
+                        <i class="fa-regular fa-envelope"></i> ${p.username}
+                    </div>
+                    ${p.pml_name ? `
+                    <div style="font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.35rem;">
+                        <i class="fa-solid fa-user-shield" style="color: var(--orange-primary); opacity: 0.8; font-size: 0.7rem; width: 12px;"></i>
+                        <span>PML: ${p.pml_name}</span>
+                    </div>
+                    ` : ''}
+                    <div style="font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.6rem; display: flex; align-items: flex-start; gap: 0.35rem;">
+                        <i class="fa-solid fa-map-location-dot" style="margin-top: 0.15rem; color: var(--orange-primary); opacity: 0.8; width: 12px;"></i>
+                        <span style="line-height: 1.2;">${getOfficerLocations(p.username)}</span>
+                    </div>
+                    
+                    <div class="progress-section" style="margin-bottom: 0.6rem;">
+                        <div class="progress-bar-wrapper">
+                            <div class="progress-bar-fill" style="width: ${pct}%"></div>
+                        </div>
+                        <div class="progress-pct">${pct.toFixed(1)}%</div>
+                    </div>
+
+                    <div class="petugas-card-stats" style="grid-template-columns: repeat(3, 1fr); display: grid; gap: 0.4rem; text-align: center;">
+                        <div class="mini-stat">
+                            <div class="mini-stat-label" style="font-size: 0.65rem;">Target</div>
+                            <div class="mini-stat-val" style="font-size: 0.8rem;">${formatNumber(p.total || 0)}</div>
+                        </div>
+                        <div class="mini-stat">
+                            <div class="mini-stat-label" style="color: var(--text-muted); font-size: 0.65rem;">Open</div>
+                            <div class="mini-stat-val val-open" style="font-size: 0.8rem;">${formatNumber(p.OPEN || 0)}</div>
+                        </div>
+                        <div class="mini-stat">
+                            <div class="mini-stat-label" style="color: #d97706; font-size: 0.65rem;">Draft</div>
+                            <div class="mini-stat-val val-draft" style="font-size: 0.8rem;">${formatNumber(p.DRAFT || 0)}</div>
+                        </div>
+                        <div class="mini-stat">
+                            <div class="mini-stat-label" style="color: #2563eb; font-size: 0.65rem;">Submit</div>
+                            <div class="mini-stat-val val-submitted" style="font-size: 0.8rem;">${formatNumber(submittedCount)}</div>
+                        </div>
+                        <div class="mini-stat">
+                            <div class="mini-stat-label" style="color: #16a34a; font-size: 0.65rem;">Appr</div>
+                            <div class="mini-stat-val val-approved" style="font-size: 0.8rem;">${formatNumber(approvedCount)}</div>
+                        </div>
+                        <div class="mini-stat">
+                            <div class="mini-stat-label" style="color: #dc2626; font-size: 0.65rem;">Rej</div>
+                            <div class="mini-stat-val val-rejected" style="font-size: 0.8rem;">${formatNumber(rejectedCount)}</div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // Action when officer card is clicked
+        function selectPetugasListItem(username) {
+            if (activePetugas === username) {
+                activePetugas = ""; // Toggle off
+            } else {
+                activePetugas = username;
+
+                // Check if this officer works in the currently selected location.
+                // If not, reset location filters so we don't show an empty dashboard.
+                if (activeKecamatan || activeDesa) {
+                    const officerSls = slsData.filter(s => s.username === username);
+                    const worksInSelectedLoc = officerSls.some(s => {
+                        let match = true;
+                        if (activeKecamatan && s.nmkec !== activeKecamatan) match = false;
+                        if (activeDesa && s.nmdesa !== activeDesa) match = false;
+                        return match;
+                    });
+                    if (!worksInSelectedLoc) {
+                        activeKecamatan = "";
+                        activeDesa = "";
+                        document.getElementById("filter-kecamatan").value = "";
+                        updateDesaDropdown();
+                    }
+                }
+            }
+
+            // Clear search query on selection to return to general scope
+            petugasSearchQuery = "";
+            document.getElementById("petugas-search").value = "";
+
+            // Re-populate and sync dropdowns
+            updatePetugasDropdown();
+            document.getElementById("filter-petugas").value = activePetugas;
+            
+            updateDashboardData();
+        }
+
+        // Render Right Panel (Dynamic layout: Kecamatan Table, Desa Table, or SLS Detail Cards)
+        function renderRightPanel() {
+            const container = document.getElementById("sls-list-container");
+            const titleEl = document.getElementById("sls-panel-title");
+            const searchWrapper = document.getElementById("sls-search-wrapper");
+            
+            container.innerHTML = "";
+            searchWrapper.style.display = "none";
+
+            const { filteredSls } = getFilteredData();
+
+            // Scenario 1: Petugas is selected OR Desa is selected
+            // -> Display detailed list of SLS region cards
+            if (activePetugas || activeDesa) {
+                searchWrapper.style.display = "block";
+                
+                if (activePetugas) {
+                    const p = petugasData.find(x => x.username === activePetugas);
+                    titleEl.innerHTML = `<i class="fa-solid fa-location-crosshairs"></i> Wilayah Kerja: ${p ? (p.real_name || activePetugas) : activePetugas}`;
+                } else {
+                    titleEl.innerHTML = `<i class="fa-solid fa-location-crosshairs"></i> Rincian SLS di Desa ${activeDesa}`;
+                }
+
+                // Apply SLS search filter query
+                let searchFiltered = filteredSls;
+                if (slsSearchQuery) {
+                    searchFiltered = searchFiltered.filter(s => 
+                        String(s.regionCode || "").toLowerCase().includes(slsSearchQuery) ||
+                        (s.nmsls || "").toLowerCase().includes(slsSearchQuery) ||
+                        (s.nmdesa || "").toLowerCase().includes(slsSearchQuery)
+                    );
+                }
+
+                if (searchFiltered.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <i class="fa-solid fa-map-pin"></i>
+                            <span>Tidak ada wilayah (SLS) ditemukan</span>
+                        </div>
+                    `;
+                    return;
+                }
+
+                searchFiltered.forEach(s => {
+                    const pct = calculateProgressPercent(s.totalRegion, s.OPEN, s.DRAFT);
+                    const locationStr = [s.nmdesa, s.nmkec].filter(Boolean).join(', ');
+                    const locationDetail = locationStr ? ` &middot; <span style="color: var(--text-muted); font-weight: 500;">${locationStr}</span>` : '';
+
+                    const card = document.createElement("div");
+                    card.className = "sls-card";
+                    card.innerHTML = `
+                        <div class="sls-card-header">
+                            <div class="sls-code">
+                                <i class="fa-solid fa-layer-group"></i>
+                                <div>
+                                    <div style="font-size: 1rem; font-weight: 800; color: var(--text-main);">${s.nmsls || 'Nama SLS Tidak Diketahui'}</div>
+                                    <div style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); margin-top: 0.15rem;">
+                                        ID: ${s.regionCode}${locationDetail}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="sls-officer" title="${s.username}">
+                                <i class="fa-regular fa-user"></i> ${s.real_name || s.username}
+                            </div>
+                        </div>
+
+                        <div class="progress-section" style="margin-bottom: 0.75rem;">
+                            <div class="progress-bar-wrapper">
+                                <div class="progress-bar-fill" style="width: ${pct}%"></div>
+                            </div>
+                            <div class="progress-pct">${pct.toFixed(1)}%</div>
+                        </div>
+
+                        <div class="status-grid">
+                            <div class="status-item">
+                                <div class="status-name">Total</div>
+                                <div class="status-val">${s.totalRegion || 0}</div>
+                            </div>
+                            <div class="status-item">
+                                <div class="status-name">Open</div>
+                                <div class="status-val val-open">${s.OPEN || 0}</div>
+                            </div>
+                            <div class="status-item">
+                                <div class="status-name">Draft</div>
+                                <div class="status-val val-draft">${s.DRAFT || 0}</div>
+                            </div>
+                            <div class="status-item">
+                                <div class="status-name">Approved</div>
+                                <div class="status-val val-approved">${s["APPROVED BY Pengawas"] || 0}</div>
+                            </div>
+                            <div class="status-item" style="grid-column: span 2;">
+                                <div class="status-name">Submitted (Pencacah)</div>
+                                <div class="status-val val-submitted">${s["SUBMITTED BY Pencacah"] || 0}</div>
+                            </div>
+                            <div class="status-item">
+                                <div class="status-name">Rejected</div>
+                                <div class="status-val val-rejected">${s["REJECTED BY Pengawas"] || 0}</div>
+                            </div>
+                            <div class="status-item">
+                                <div class="status-name">Revoked</div>
+                                <div class="status-val">${s["REVOKED BY Pengawas"] || 0}</div>
+                            </div>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+                return;
+            }
+
+            // Scenario 2: Kecamatan is selected (No Desa)
+            // -> Display progress summary table for all villages (Desa) in this Kecamatan
+            if (activeKecamatan) {
+                titleEl.innerHTML = `<i class="fa-solid fa-tree-city"></i> Progress Per Desa di Kec. ${activeKecamatan}`;
+                
+                // Aggregate SLS by Desa
+                const desaMap = {};
+                filteredSls.forEach(s => {
+                    const nmdesa = s.nmdesa || "Nama Desa Tidak Diketahui";
+                    if (!desaMap[nmdesa]) {
+                        desaMap[nmdesa] = { nmdesa: nmdesa, total: 0, open: 0, draft: 0 };
+                    }
+                    desaMap[nmdesa].total += (s.totalRegion || 0);
+                    desaMap[nmdesa].open += (s.OPEN || 0);
+                    desaMap[nmdesa].draft += (s.DRAFT || 0);
+                });
+
+                const sortedDesas = Object.values(desaMap)
+                    .map(d => ({ ...d, pct: calculateProgressPercent(d.total, d.open, d.draft) }))
+                    .sort((a, b) => b.pct - a.pct);
+
+                renderProgressTable(sortedDesas, "Desa / Kelurahan", (name) => {
+                    activeDesa = name;
+                    document.getElementById("filter-desa").value = name;
+                    updatePetugasDropdown();
+                    updateDashboardData();
+                });
+                return;
+            }
+
+            // Scenario 3: Default View (No filter selected)
+            // -> Display progress summary table for all subdistricts (Kecamatan)
+            titleEl.innerHTML = `<i class="fa-solid fa-map"></i> Progress Per Kecamatan`;
+            
+            const kecMap = {};
+            slsData.forEach(s => {
+                const nmkec = s.nmkec || "Kecamatan Tidak Diketahui";
+                if (!kecMap[nmkec]) {
+                    kecMap[nmkec] = { nmkec: nmkec, total: 0, open: 0, draft: 0 };
+                }
+                kecMap[nmkec].total += (s.totalRegion || 0);
+                kecMap[nmkec].open += (s.OPEN || 0);
+                kecMap[nmkec].draft += (s.DRAFT || 0);
+            });
+
+            const sortedKecs = Object.values(kecMap)
+                .map(k => ({ ...k, name: k.nmkec, pct: calculateProgressPercent(k.total, k.open, k.draft) }))
+                .sort((a, b) => b.pct - a.pct);
+
+            renderProgressTable(sortedKecs, "Kecamatan", (name) => {
+                activeKecamatan = name;
+                document.getElementById("filter-kecamatan").value = name;
+                updateDesaDropdown();
+                updatePetugasDropdown();
+                updateDashboardData();
+            });
+        }
+
+        // Helper to render interactive progress tables
+        function renderProgressTable(dataList, headerLabel, onRowClick) {
+            const container = document.getElementById("sls-list-container");
+            
+            const tableWrapper = document.createElement("div");
+            tableWrapper.className = "progress-table-container";
+            
+            let tbodyHtml = "";
+            dataList.forEach(item => {
+                const name = item.name || item.nmdesa || item.nmkec;
+                const finished = item.total - item.open - item.draft;
+                
+                tbodyHtml += `
+                    <tr onclick="window.handleTableRowClick('${name.replace(/'/g, "\\'")}')">
+                        <td>${name}</td>
+                        <td style="width: 50%;">
+                            <div class="progress-section" style="gap: 0.75rem;">
+                                <div class="progress-bar-wrapper">
+                                    <div class="progress-bar-fill" style="width: ${item.pct}%"></div>
+                                </div>
+                                <span class="progress-pct" style="min-width: 45px;">${item.pct.toFixed(1)}%</span>
+                            </div>
+                        </td>
+                        <td style="text-align: right; font-weight: 600;">
+                            ${formatNumber(finished)} / ${formatNumber(item.total)}
+                        </td>
+                    </tr>
+                `;
+            });
+
+            tableWrapper.innerHTML = `
+                <table class="progress-table">
+                    <thead>
+                        <tr>
+                            <th>${headerLabel}</th>
+                            <th>Progress</th>
+                            <th style="text-align: right;">Selesai / Target</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${tbodyHtml}
+                    </tbody>
+                </table>
+            `;
+            
+            // Map row clicks globally to execute the callback
+            window.handleTableRowClick = onRowClick;
+            container.appendChild(tableWrapper);
+        }
+
+        // Render Analytics Charts using Chart.js
+        function renderCharts() {
+            // General Font Styling
+            Chart.defaults.font.family = "'Outfit', sans-serif";
+            Chart.defaults.color = '#475569'; // Slate 600
+
+            const { filteredSls, filteredPetugas } = getFilteredData();
+
+            // 1. Data Prep for Petugas Progress % (Using real PPL names)
+            const petugasWithProgress = filteredPetugas.map(p => ({
+                label: p.real_name || p.username.split('@')[0], // Officer real name
+                pct: calculateProgressPercent(p.total, p.OPEN, p.DRAFT)
+            }));
+
+            // Top 10 Petugas (Highest progress)
+            const top10Petugas = [...petugasWithProgress]
+                .sort((a, b) => b.pct - a.pct)
+                .slice(0, 10);
+
+            // Bottom 10 Petugas (Lowest progress)
+            const bottom10Petugas = [...petugasWithProgress]
+                .sort((a, b) => a.pct - b.pct)
+                .slice(0, 10);
+
+            // 2. Data Prep for SLS Region Progress %
+            const slsWithProgress = filteredSls.map(s => ({
+                label: (s.nmsls || String(s.regionCode).slice(-8)).replace('DUSUN', 'DS.').replace('KELOMPOK', 'KLP.'),
+                pct: calculateProgressPercent(s.totalRegion, s.OPEN, s.DRAFT)
+            }));
+
+            // Top 10 SLS (Highest Progress)
+            const top10Sls = [...slsWithProgress]
+                .sort((a, b) => b.pct - a.pct)
+                .slice(0, 10);
+
+            // Bottom 10 SLS (Lowest Progress)
+            const bottom10Sls = [...slsWithProgress]
+                .sort((a, b) => a.pct - b.pct)
+                .slice(0, 10);
+
+            // Create Top 10 Petugas Chart
+            if (instantiatedCharts.topPetugas) instantiatedCharts.topPetugas.destroy();
+            instantiatedCharts.topPetugas = new Chart(
+                document.getElementById('chart-top-petugas'),
+                {
+                    type: 'bar',
+                    data: {
+                        labels: top10Petugas.map(p => p.label),
+                        datasets: [{
+                            label: 'Progress (%)',
+                            data: top10Petugas.map(p => p.pct),
+                            backgroundColor: 'rgba(22, 163, 74, 0.75)', // Green
+                            borderColor: '#16a34a',
+                            borderWidth: 1,
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false }
+                        },
+                        scales: {
+                            x: { min: 0, max: 100, grid: { color: 'rgba(15, 23, 42, 0.05)' } },
+                            y: { grid: { display: false } }
+                        }
+                    }
+                }
+            );
+
+            // Create Bottom 10 Petugas Chart
+            if (instantiatedCharts.bottomPetugas) instantiatedCharts.bottomPetugas.destroy();
+            instantiatedCharts.bottomPetugas = new Chart(
+                document.getElementById('chart-bottom-petugas'),
+                {
+                    type: 'bar',
+                    data: {
+                        labels: bottom10Petugas.map(p => p.label),
+                        datasets: [{
+                            label: 'Progress (%)',
+                            data: bottom10Petugas.map(p => p.pct),
+                            backgroundColor: 'rgba(239, 68, 68, 0.75)', // Red
+                            borderColor: '#ef4444',
+                            borderWidth: 1,
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false }
+                        },
+                        scales: {
+                            x: { min: 0, max: 100, grid: { color: 'rgba(15, 23, 42, 0.05)' } },
+                            y: { grid: { display: false } }
+                        }
+                    }
+                }
+            );
+
+            // Create Top 10 SLS Chart (Percentage based)
+            if (instantiatedCharts.topSls) instantiatedCharts.topSls.destroy();
+            instantiatedCharts.topSls = new Chart(
+                document.getElementById('chart-top-sls'),
+                {
+                    type: 'bar',
+                    data: {
+                        labels: top10Sls.map(s => s.label),
+                        datasets: [{
+                            label: 'Progress (%)',
+                            data: top10Sls.map(s => s.pct),
+                            backgroundColor: 'rgba(255, 102, 0, 0.75)', // Sensus Ekonomi Orange
+                            borderColor: '#ff6600',
+                            borderWidth: 1,
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false }
+                        },
+                        scales: {
+                            x: { grid: { display: false } },
+                            y: { min: 0, max: 100, grid: { color: 'rgba(15, 23, 42, 0.05)' } }
+                        }
+                    }
+                }
+            );
+
+            // Create Bottom 10 SLS Chart (Percentage based)
+            if (instantiatedCharts.bottomSls) instantiatedCharts.bottomSls.destroy();
+            instantiatedCharts.bottomSls = new Chart(
+                document.getElementById('chart-bottom-sls'),
+                {
+                    type: 'bar',
+                    data: {
+                        labels: bottom10Sls.map(s => s.label),
+                        datasets: [{
+                            label: 'Progress (%)',
+                            data: bottom10Sls.map(s => s.pct),
+                            backgroundColor: 'rgba(100, 116, 139, 0.75)', // Slate
+                            borderColor: '#64748b',
+                            borderWidth: 1,
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false }
+                        },
+                        scales: {
+                            x: { grid: { display: false } },
+                            y: { min: 0, max: 100, grid: { color: 'rgba(15, 23, 42, 0.05)' } }
+                        }
+                    }
+                }
+            );
+        }
+
+        // Initialize Dashboard on DOM load
+        function initDashboard() {
+            populateFilters();
+            
+            // Setup search listeners
+            document.getElementById("petugas-search").addEventListener("input", (e) => {
+                petugasSearchQuery = e.target.value.toLowerCase();
+                renderPetugasList();
+            });
+
+            document.getElementById("sls-search").addEventListener("input", (e) => {
+                slsSearchQuery = e.target.value.toLowerCase();
+                renderRightPanel();
+            });
+
+            // Set dynamic data timestamp
+            const tsBadge = document.getElementById("dashboard-timestamp");
+            if (window.DATA_TIMESTAMP) {
+                tsBadge.querySelector("span").textContent = `Sumber: Fasih SM • Data per: ${window.DATA_TIMESTAMP}`;
+            } else {
+                tsBadge.querySelector("span").textContent = "Sumber: Fasih SM • Data per: Tidak diketahui";
+            }
+            
+            updateDashboardData();
+        }
+
+        window.addEventListener("DOMContentLoaded", initDashboard);
+    </script>
+</body>
+</html>

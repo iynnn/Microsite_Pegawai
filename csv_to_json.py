@@ -25,7 +25,7 @@ def cast_val(val):
         
     return val
 
-def convert_csv_to_json(csv_path, json_path, is_sls, email_to_name, sls_to_info):
+def convert_csv_to_json(csv_path, json_path, is_sls, email_to_name, email_to_pml, sls_to_info):
     if not os.path.exists(csv_path):
         print(f"Error: CSV file not found at {csv_path}")
         return None
@@ -40,13 +40,15 @@ def convert_csv_to_json(csv_path, json_path, is_sls, email_to_name, sls_to_info)
                 if col is not None:
                     parsed_row[col.strip()] = cast_val(val)
             
-            # Merge officer real name
+            # Merge officer real name and PML name
             username = parsed_row.get("username")
             if username:
                 username_lower = username.strip().lower()
                 parsed_row["real_name"] = email_to_name.get(username_lower, username)
+                parsed_row["pml_name"] = email_to_pml.get(username_lower, "")
             else:
                 parsed_row["real_name"] = ""
+                parsed_row["pml_name"] = ""
                 
             # Merge SLS info
             if is_sls:
@@ -82,6 +84,7 @@ def main():
     
     # Load alokasi_petugas.json mapping if exists
     email_to_name = {}
+    email_to_pml = {}
     sls_to_info = {}
     alokasi_path = os.path.join(json_dir, "alokasi_petugas.json")
     
@@ -93,8 +96,14 @@ def main():
             for item in alokasi_data:
                 pencacah = item.get("PENCACAH")
                 ppl = item.get("PPL")
-                if pencacah and ppl:
-                    email_to_name[pencacah.strip().lower()] = ppl.strip()
+                pml = item.get("PML")
+                
+                if pencacah:
+                    email_lower = pencacah.strip().lower()
+                    if ppl:
+                        email_to_name[email_lower] = ppl.strip()
+                    if pml:
+                        email_to_pml[email_lower] = pml.strip()
                 
                 id_subsls = item.get("id_subsls")
                 if id_subsls:
@@ -104,7 +113,7 @@ def main():
                         "nmkec": item.get("nmkec", ""),
                         "nmkab": item.get("nmkab", "")
                     }
-            print(f"Loaded {len(email_to_name)} officer name mappings and {len(sls_to_info)} SLS mappings.\n")
+            print(f"Loaded {len(email_to_name)} officer name mappings, {len(email_to_pml)} PML mappings, and {len(sls_to_info)} SLS mappings.\n")
         except Exception as e:
             print(f"Warning: Failed to load allocation mappings: {e}\n")
     else:
@@ -129,8 +138,8 @@ def main():
     
     print(f"--- Starting CSV to JSON conversion (Timestamp: {timestamp}) ---")
     
-    petugas_records = convert_csv_to_json(tasks[0]["csv"], tasks[0]["json"], tasks[0]["is_sls"], email_to_name, sls_to_info)
-    sls_records = convert_csv_to_json(tasks[1]["csv"], tasks[1]["json"], tasks[1]["is_sls"], email_to_name, sls_to_info)
+    petugas_records = convert_csv_to_json(tasks[0]["csv"], tasks[0]["json"], tasks[0]["is_sls"], email_to_name, email_to_pml, sls_to_info)
+    sls_records = convert_csv_to_json(tasks[1]["csv"], tasks[1]["json"], tasks[1]["is_sls"], email_to_name, email_to_pml, sls_to_info)
     
     if petugas_records is not None and sls_records is not None:
         js_path = os.path.join(json_dir, "latest_data.js")

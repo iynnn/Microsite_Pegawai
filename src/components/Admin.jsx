@@ -1,0 +1,1282 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { getApiUrl } from '../config';
+
+export default function Admin({ onUploadSuccess }) {
+  // Auth states
+  const [isLoggedIn, setIsLoggedIn] = useState(sessionStorage.getItem('admin_logged_in') === 'true');
+  const [usernameInput, setUsernameInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loginError, setLoginError] = useState('');
+
+  // Database status states
+  const [dbStatus, setDbStatus] = useState(null);
+  const [dbLoading, setDbLoading] = useState(true);
+
+  // Upload states - Petugas
+  const [filePetugas, setFilePetugas] = useState(null);
+  const [uploadingPetugas, setUploadingPetugas] = useState(false);
+  const [msgPetugas, setMsgPetugas] = useState(null); // { type: 'success' | 'error', text: '' }
+  const fileInputPetugasRef = useRef(null);
+
+  // Upload states - SLS
+  const [fileSls, setFileSls] = useState(null);
+  const [uploadingSls, setUploadingSls] = useState(false);
+  const [msgSls, setMsgSls] = useState(null); // { type: 'success' | 'error', text: '' }
+  const fileInputSlsRef = useRef(null);
+
+  // Link management states
+  const [adminSubTab, setAdminSubTab] = useState('csv_upload'); // 'csv_upload' | 'manage_links'
+  const [linkPanelTab, setLinkPanelTab] = useState('links'); // 'links' | 'categories'
+  const [linksList, setLinksList] = useState([]);
+  const [categoriesList, setCategoriesList] = useState([]);
+  const [linksLoading, setLinksLoading] = useState(false);
+  const [linksError, setLinksError] = useState(null);
+
+  // Link Form states
+  const [formCategory, setFormCategory] = useState('');
+  const [formTitle, setFormTitle] = useState('');
+  const [formDescription, setFormDescription] = useState('');
+  const [formUrl, setFormUrl] = useState('');
+  const [formTags, setFormTags] = useState('');
+  const [editId, setEditId] = useState(null);
+  const [managingLink, setManagingLink] = useState(false);
+  const [linkMsg, setLinkMsg] = useState(null);
+
+  // Category Form states
+  const [catFormId, setCatFormId] = useState('');
+  const [catFormName, setCatFormName] = useState('');
+  const [catFormIcon, setCatFormIcon] = useState('fa-solid fa-link');
+  const [catFormColor, setCatFormColor] = useState('var(--orange-primary)');
+  const [managingCat, setManagingCat] = useState(false);
+  const [catMsg, setCatMsg] = useState(null);
+
+  // Presets for Category Form
+  const iconPresets = [
+    { value: 'fa-solid fa-book-open', label: 'Buku Pedoman' },
+    { value: 'fa-solid fa-laptop-code', label: 'Aplikasi / Portal' },
+    { value: 'fa-solid fa-file-invoice', label: 'Dokumen Administrasi' },
+    { value: 'fa-solid fa-circle-nodes', label: 'Grup / Hub Kontak' },
+    { value: 'fa-solid fa-circle-info', label: 'Informasi Umum' },
+    { value: 'fa-solid fa-video', label: 'Video Panduan' },
+    { value: 'fa-solid fa-graduation-cap', label: 'E-Learning / Edukasi' },
+    { value: 'fa-solid fa-link', label: 'Link Umum' }
+  ];
+
+  const colorPresets = [
+    { value: 'var(--orange-primary)', label: 'Oranye (BPS Barru)' },
+    { value: '#2563eb', label: 'Biru (Aplikasi)' },
+    { value: '#16a34a', label: 'Hijau (Template)' },
+    { value: '#d97706', label: 'Kuning Gelap (Kontak)' },
+    { value: '#8b5cf6', label: 'Ungu (Video)' },
+    { value: '#ec4899', label: 'Pink (Penting)' },
+    { value: '#0d9488', label: 'Teal (Metadata)' },
+    { value: '#dc2626', label: 'Merah (Peringatan)' }
+  ];
+
+  // Fetch database status from API
+  const fetchDbStatus = async () => {
+    setDbLoading(true);
+    try {
+      const res = await fetch(getApiUrl('status.php'));
+      const data = await res.json();
+      setDbStatus(data);
+    } catch (e) {
+      setDbStatus({
+        status: 'error',
+        connected: false,
+        message: 'Gagal menghubungi server status API.'
+      });
+    } finally {
+      setDbLoading(false);
+    }
+  };
+
+  const fetchAdminLinksAndCats = async () => {
+    setLinksLoading(true);
+    setLinksError(null);
+    try {
+      const res = await fetch(getApiUrl('links.php'));
+      const data = await res.json();
+      if (data.status === 'success') {
+        setLinksList(data.links || []);
+        setCategoriesList(data.categories || []);
+      } else {
+        throw new Error(data.message || 'Gagal memuat data link & kategori.');
+      }
+    } catch (err) {
+      setLinksError(err.message || 'Gagal mengambil data link.');
+    } finally {
+      setLinksLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isLoggedIn) {
+      fetchDbStatus();
+      if (adminSubTab === 'manage_links') {
+        fetchAdminLinksAndCats();
+      }
+    }
+  }, [isLoggedIn, adminSubTab]);
+
+  // Sync default formCategory when categories load
+  useEffect(() => {
+    if (categoriesList.length > 0 && !formCategory) {
+      setFormCategory(categoriesList[0].id);
+    }
+  }, [categoriesList]);
+
+  // Auth Handlers
+  const handleLogin = (e) => {
+    e.preventDefault();
+    setLoginError('');
+    if (usernameInput === 'adminbarru' && passwordInput === 'iyatawwa10') {
+      sessionStorage.setItem('admin_logged_in', 'true');
+      setIsLoggedIn(true);
+      setLoginError('');
+    } else {
+      setLoginError('Username atau password Anda salah!');
+    }
+  };
+
+  const handleLogout = () => {
+    sessionStorage.removeItem('admin_logged_in');
+    setIsLoggedIn(false);
+    setUsernameInput('');
+    setPasswordInput('');
+    setShowPassword(false);
+  };
+
+  // CSV Template Exporters
+  const downloadPetugasTemplate = () => {
+    const headers = "username;role;total;OPEN;DRAFT;SUBMITTED BY Pencacah;SUBMITTED RESPONDENT;APPROVED BY Pengawas;REJECTED BY Pengawas;REJECTED BY Admin Kabupaten;REVOKED BY Pengawas\n";
+    const row = "contoh.petugas@gmail.com;Pencacah;100;50;10;20;5;10;2;2;1\n";
+    const blob = new Blob([headers + row], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", "template_petugas.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const downloadSlsTemplate = () => {
+    const headers = "regionCode;totalRegion;username;OPEN;DRAFT;SUBMITTED BY Pencacah;SUBMITTED RESPONDENT;APPROVED BY Pengawas;REJECTED BY Pengawas;REJECTED BY Admin Kabupaten;REVOKED BY Pengawas\n";
+    const row = "7310010006000400;164;contoh.petugas@gmail.com;150;5;5;0;3;1;0;0\n";
+    const blob = new Blob([headers + row], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", "template_sls.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Handle file select
+  const handleFileChange = (e, type) => {
+    const selectedFile = e.target.files[0];
+    if (selectedFile) {
+      if (type === 'petugas') {
+        setFilePetugas(selectedFile);
+        setMsgPetugas(null);
+      } else {
+        setFileSls(selectedFile);
+        setMsgSls(null);
+      }
+    }
+  };
+
+  // Upload handler
+  const handleUpload = async (type) => {
+    const file = type === 'petugas' ? filePetugas : fileSls;
+    if (!file) return;
+
+    if (type === 'petugas') {
+      setUploadingPetugas(true);
+      setMsgPetugas(null);
+    } else {
+      setUploadingSls(true);
+      setMsgSls(null);
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const res = await fetch(getApiUrl(`upload.php?type=${type}`), {
+        method: 'POST',
+        body: formData
+      });
+      
+      const data = await res.json();
+
+      if (res.ok && data.status === 'success') {
+        const successMsg = data.message || 'File berhasil diunggah dan diproses.';
+        if (type === 'petugas') {
+          setMsgPetugas({ type: 'success', text: successMsg });
+          setFilePetugas(null);
+          if (fileInputPetugasRef.current) fileInputPetugasRef.current.value = '';
+        } else {
+          setMsgSls({ type: 'success', text: successMsg });
+          setFileSls(null);
+          if (fileInputSlsRef.current) fileInputSlsRef.current.value = '';
+        }
+        // Refresh db counts
+        fetchDbStatus();
+        // Notify parent with toast info
+        if (onUploadSuccess) {
+          onUploadSuccess({
+            type: 'success',
+            title: `Upload CSV ${type === 'petugas' ? 'Petugas' : 'SLS'} Berhasil`,
+            message: successMsg
+          });
+        }
+      } else {
+        throw new Error(data.message || 'Terjadi kesalahan saat mengunggah file.');
+      }
+    } catch (e) {
+      const errorMsg = e.message || 'Gagal mengunggah file.';
+      if (type === 'petugas') {
+        setMsgPetugas({ type: 'error', text: errorMsg });
+      } else {
+        setMsgSls({ type: 'error', text: errorMsg });
+      }
+      if (onUploadSuccess) {
+        onUploadSuccess({
+          type: 'error',
+          title: `Upload CSV ${type === 'petugas' ? 'Petugas' : 'SLS'} Gagal`,
+          message: errorMsg
+        });
+      }
+    } finally {
+      if (type === 'petugas') {
+        setUploadingPetugas(false);
+      } else {
+        setUploadingSls(false);
+      }
+    }
+  };
+
+  // Link Management Handlers
+  const handleLinkSubmit = async (e) => {
+    e.preventDefault();
+    setManagingLink(true);
+    setLinkMsg(null);
+
+    const activeCat = formCategory || (categoriesList[0] ? categoriesList[0].id : 'pedoman');
+
+    const payload = {
+      action: editId ? 'edit' : 'add',
+      id: editId,
+      category: activeCat,
+      title: formTitle,
+      description: formDescription,
+      url: formUrl,
+      tags: formTags,
+      password: 'iyatawwa10'
+    };
+
+    try {
+      const res = await fetch(getApiUrl('links.php'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+
+      if (res.ok && data.status === 'success') {
+        setLinkMsg({ type: 'success', text: data.message });
+        setFormCategory(categoriesList[0] ? categoriesList[0].id : '');
+        setFormTitle('');
+        setFormDescription('');
+        setFormUrl('');
+        setFormTags('');
+        setEditId(null);
+        fetchAdminLinksAndCats();
+        if (onUploadSuccess) {
+          onUploadSuccess({
+            type: 'success',
+            title: editId ? 'Edit Tautan Berhasil' : 'Tambah Tautan Berhasil',
+            message: data.message
+          });
+        }
+      } else {
+        throw new Error(data.message || 'Gagal memproses tautan.');
+      }
+    } catch (err) {
+      setLinkMsg({ type: 'error', text: err.message });
+    } finally {
+      setManagingLink(false);
+    }
+  };
+
+  const handleDeleteLink = async (id, title) => {
+    if (!window.confirm(`Apakah Anda yakin ingin menghapus tautan: "${title}"?`)) {
+      return;
+    }
+
+    try {
+      const res = await fetch(getApiUrl('links.php'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'delete',
+          id: id,
+          password: 'iyatawwa10'
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.status === 'success') {
+        if (onUploadSuccess) {
+          onUploadSuccess({
+            type: 'success',
+            title: 'Hapus Tautan Berhasil',
+            message: `Tautan "${title}" berhasil dihapus dari database.`
+          });
+        }
+        fetchAdminLinksAndCats();
+      } else {
+        throw new Error(data.message || 'Gagal menghapus link.');
+      }
+    } catch (err) {
+      alert(err.message || 'Gagal menghapus link.');
+    }
+  };
+
+  const startEditLink = (link) => {
+    setEditId(link.id);
+    setFormCategory(link.category);
+    setFormTitle(link.title);
+    setFormDescription(link.description || '');
+    setFormUrl(link.url);
+    setFormTags(link.tags || '');
+    setLinkMsg(null);
+  };
+
+  const cancelEditLink = () => {
+    setEditId(null);
+    setFormCategory(categoriesList[0] ? categoriesList[0].id : '');
+    setFormTitle('');
+    setFormDescription('');
+    setFormUrl('');
+    setFormTags('');
+    setLinkMsg(null);
+  };
+
+  // Category Management Handlers
+  const handleCategorySubmit = async (e) => {
+    e.preventDefault();
+    setManagingCat(true);
+    setCatMsg(null);
+
+    // Validate ID: alphanumeric and hyphens only, lowercase
+    const slug = catFormId.replace(/[^a-zA-Z0-9\-]/g, '').toLowerCase();
+    if (!slug) {
+      setCatMsg({ type: 'error', text: 'ID Kategori tidak valid (hanya huruf, angka, dan strip).' });
+      setManagingCat(false);
+      return;
+    }
+
+    const payload = {
+      action: 'add_category',
+      id: slug,
+      name: catFormName,
+      icon: catFormIcon,
+      color: catFormColor,
+      password: 'iyatawwa10'
+    };
+
+    try {
+      const res = await fetch(getApiUrl('links.php'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+
+      if (res.ok && data.status === 'success') {
+        setCatMsg({ type: 'success', text: data.message });
+        setCatFormId('');
+        setCatFormName('');
+        setCatFormIcon('fa-solid fa-link');
+        setCatFormColor('var(--orange-primary)');
+        fetchAdminLinksAndCats();
+        if (onUploadSuccess) {
+          onUploadSuccess({
+            type: 'success',
+            title: 'Kategori Ditambahkan',
+            message: `Kategori "${catFormName}" berhasil ditambahkan ke database.`
+          });
+        }
+      } else {
+        throw new Error(data.message || 'Gagal memproses kategori.');
+      }
+    } catch (err) {
+      setCatMsg({ type: 'error', text: err.message });
+    } finally {
+      setManagingCat(false);
+    }
+  };
+
+  const handleDeleteCategory = async (id, name) => {
+    const confirmMsg = `PERINGATAN KERAS:\nMenghapus kategori "${name}" akan otomatis menghapus SELURUH tautan penting di dalamnya secara permanen!\n\nApakah Anda yakin ingin melanjutkan?`;
+    if (!window.confirm(confirmMsg)) {
+      return;
+    }
+
+    try {
+      const res = await fetch(getApiUrl('links.php'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'delete_category',
+          id: id,
+          password: 'iyatawwa10'
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.status === 'success') {
+        if (onUploadSuccess) {
+          onUploadSuccess({
+            type: 'success',
+            title: 'Kategori Dihapus',
+            message: `Kategori "${name}" beserta seluruh tautannya berhasil dihapus.`
+          });
+        }
+        fetchAdminLinksAndCats();
+        // Reset formCategory selection if deleted
+        if (formCategory === id) {
+          setFormCategory('');
+        }
+      } else {
+        throw new Error(data.message || 'Gagal menghapus kategori.');
+      }
+    } catch (err) {
+      alert(err.message || 'Gagal menghapus kategori.');
+    }
+  };
+
+  // 1. Render Login Form if unauthorized
+  if (!isLoggedIn) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', padding: '1rem' }}>
+        <div className="glass-card" style={{ width: '100%', maxWidth: '420px', padding: '2.5rem 2rem', display: 'flex', flexDirection: 'column', gap: '1.5rem', boxShadow: 'var(--shadow-hover)' }}>
+          <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div style={{ background: 'linear-gradient(135deg, var(--orange-light), var(--orange-primary))', width: '56px', height: '56px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto', boxShadow: '0 8px 24px rgba(255, 102, 0, 0.2)', color: '#fff', fontSize: '1.6rem' }}>
+              <i className="fa-solid fa-user-lock"></i>
+            </div>
+            <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '0.5rem' }}>Login Administrator</h2>
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Masukkan kredensial Anda untuk mengelola database</p>
+          </div>
+
+          <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div className="filter-group" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}><i className="fa-solid fa-user"></i> Username</label>
+              <input 
+                type="text" 
+                value={usernameInput}
+                onChange={(e) => setUsernameInput(e.target.value)}
+                style={{ width: '100%', padding: '0.75rem 1rem', border: '1px solid var(--glass-border)', borderRadius: '10px', background: 'rgba(255, 255, 255, 0.5)', fontFamily: 'inherit', fontSize: '0.9rem', outline: 'none' }}
+                placeholder="Masukkan username..."
+                required
+              />
+            </div>
+
+            <div className="filter-group" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}><i className="fa-solid fa-lock"></i> Password</label>
+              <div style={{ position: 'relative', width: '100%' }}>
+                <input 
+                  type={showPassword ? "text" : "password"} 
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  style={{ width: '100%', padding: '0.75rem 2.75rem 0.75rem 1rem', border: '1px solid var(--glass-border)', borderRadius: '10px', background: 'rgba(255, 255, 255, 0.5)', fontFamily: 'inherit', fontSize: '0.9rem', outline: 'none' }}
+                  placeholder="Masukkan password..."
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  style={{
+                    position: 'absolute',
+                    right: '0.85rem',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--text-secondary)',
+                    cursor: 'pointer',
+                    fontSize: '1rem',
+                    padding: '0.25rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transition: 'var(--transition)'
+                  }}
+                  title={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                >
+                  <i className={`fa-solid ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+                </button>
+              </div>
+            </div>
+
+            {loginError && (
+              <div className="alert-message error" style={{ margin: '0', display: 'flex', gap: '0.5rem', alignItems: 'center', fontSize: '0.8rem', padding: '0.75rem' }}>
+                <i className="fa-solid fa-circle-xmark"></i>
+                <span>{loginError}</span>
+              </div>
+            )}
+
+            <button 
+              type="submit" 
+              className="upload-btn" 
+              style={{ width: '100%', padding: '0.75rem', fontWeight: 700, marginTop: '0.5rem' }}
+            >
+              <i className="fa-solid fa-right-to-bracket"></i> Masuk Ke Panel Admin
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  // 2. Render Admin panel content if logged in
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      
+      {/* Admin Title & Logout Header */}
+      <div className="glass-card" style={{ padding: '1rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <i className="fa-solid fa-user-shield" style={{ fontSize: '1.4rem', color: 'var(--orange-primary)' }}></i>
+          <span style={{ fontWeight: 800, fontSize: '1.15rem', color: 'var(--text-main)' }}>Panel Administrator BPS Barru</span>
+        </div>
+        <button 
+          onClick={handleLogout} 
+          className="reset-filter-btn" 
+          style={{ 
+            margin: 0, 
+            padding: '0.5rem 1rem', 
+            fontSize: '0.85rem',
+            borderColor: '#dc2626', 
+            color: '#dc2626', 
+            background: 'rgba(220, 38, 38, 0.02)',
+            height: 'auto'
+          }}
+          onMouseOver={(e) => { e.currentTarget.style.background = '#dc2626'; e.currentTarget.style.color = '#fff'; }}
+          onMouseOut={(e) => { e.currentTarget.style.background = 'rgba(220, 38, 38, 0.02)'; e.currentTarget.style.color = '#dc2626'; }}
+        >
+          <i className="fa-solid fa-right-from-bracket" style={{ marginRight: '0.35rem' }}></i> Logout dari Admin
+        </button>
+      </div>
+
+      {/* Admin Sub Navigation Tabs */}
+      <div style={{ display: 'flex', gap: '1rem', borderBottom: '1px solid rgba(15, 23, 42, 0.05)', paddingBottom: '0.75rem', flexWrap: 'wrap' }}>
+        <button 
+          onClick={() => setAdminSubTab('csv_upload')}
+          style={{
+            background: adminSubTab === 'csv_upload' ? 'linear-gradient(135deg, var(--orange-light), var(--orange-primary))' : 'rgba(255, 102, 0, 0.04)',
+            color: adminSubTab === 'csv_upload' ? '#fff' : 'var(--text-secondary)',
+            border: 'none',
+            padding: '0.6rem 1.2rem',
+            borderRadius: '10px',
+            fontWeight: 700,
+            fontSize: '0.85rem',
+            cursor: 'pointer',
+            transition: 'var(--transition)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem'
+          }}
+        >
+          <i className="fa-solid fa-cloud-arrow-up"></i>
+          Kelola Unggahan CSV
+        </button>
+        
+        <button 
+          onClick={() => setAdminSubTab('manage_links')}
+          style={{
+            background: adminSubTab === 'manage_links' ? 'linear-gradient(135deg, var(--orange-light), var(--orange-primary))' : 'rgba(255, 102, 0, 0.04)',
+            color: adminSubTab === 'manage_links' ? '#fff' : 'var(--text-secondary)',
+            border: 'none',
+            padding: '0.6rem 1.2rem',
+            borderRadius: '10px',
+            fontWeight: 700,
+            fontSize: '0.85rem',
+            cursor: 'pointer',
+            transition: 'var(--transition)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem'
+          }}
+        >
+          <i className="fa-solid fa-link"></i>
+          Kelola Tautan Manajerial
+        </button>
+      </div>
+
+      {/* Tab Contents */}
+      {adminSubTab === 'csv_upload' ? (
+        <div className="admin-grid">
+          {/* Left Column: Database Status & Templates */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+            
+            {/* Card 1: MySQL Status */}
+            <div className="glass-card db-status-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <h3 className="panel-title" style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0' }}>
+                <i className="fa-solid fa-database"></i> Status Database MySQL
+              </h3>
+              
+              {dbLoading ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)' }}>
+                  <div className="loading-spinner" style={{ width: '20px', height: '20px', borderWidth: '2px' }}></div>
+                  <span>Mengecek status...</span>
+                </div>
+              ) : dbStatus?.connected ? (
+                <>
+                  <div className="status-indicator connected">
+                    <span className="indicator-dot pulse"></span>
+                    <span>Terhubung ke MySQL</span>
+                  </div>
+                  
+                  <div className="db-meta-list" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.85rem' }}>
+                    <div className="db-meta-item" style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(15,23,42,0.05)', paddingBottom: '0.25rem' }}>
+                      <span className="db-meta-label" style={{ color: 'var(--text-secondary)' }}>Nama Database</span>
+                      <span className="db-meta-value" style={{ fontWeight: 600 }}>{dbStatus.database}</span>
+                    </div>
+                    <div className="db-meta-item" style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(15,23,42,0.05)', paddingBottom: '0.25rem' }}>
+                      <span className="db-meta-label" style={{ color: 'var(--text-secondary)' }}>Total Data Petugas</span>
+                      <span className="db-meta-value" style={{ fontWeight: 600 }}>{dbStatus.petugas_count.toLocaleString('id-ID')} baris</span>
+                    </div>
+                    <div className="db-meta-item" style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span className="db-meta-label" style={{ color: 'var(--text-secondary)' }}>Total Data SLS / Wilayah</span>
+                      <span className="db-meta-value" style={{ fontWeight: 600 }}>{dbStatus.sls_count.toLocaleString('id-ID')} baris</span>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="status-indicator disconnected">
+                    <span className="indicator-dot"></span>
+                    <span>Gagal Terhubung</span>
+                  </div>
+                  <p style={{ fontSize: '0.85rem', color: '#dc2626', lineHeight: 1.4, margin: '0' }}>
+                    <strong>Error:</strong> {dbStatus?.message || 'Database tidak dapat dihubungi.'}
+                  </p>
+                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.4, margin: '0' }}>
+                    Pastikan Apache dan MySQL server pada control panel MAMP Anda dalam posisi <strong>nyala</strong> (Running).
+                  </p>
+                </>
+              )}
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.5rem' }}>
+                <button 
+                  onClick={fetchDbStatus} 
+                  className="reset-filter-btn" 
+                  style={{ width: '100%', padding: '0.6rem', fontSize: '0.85rem' }}
+                >
+                  <i className="fa-solid fa-arrows-rotate"></i> Perbarui Status
+                </button>
+              </div>
+            </div>
+
+            {/* Card 2: Download Template CSV */}
+            <div className="glass-card templates-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <h3 className="panel-title" style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0' }}>
+                <i className="fa-solid fa-file-arrow-down"></i> Template & Format CSV
+              </h3>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.4, margin: '0' }}>
+                Unduh contoh file CSV berformat titik koma (<code>;</code>) untuk memastikan format kolom sudah sesuai sebelum diunggah.
+              </p>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginTop: '0.25rem' }}>
+                <button 
+                  onClick={downloadPetugasTemplate} 
+                  className="sidebar-item" 
+                  style={{ border: '1px solid rgba(255, 102, 0, 0.15)', background: 'rgba(255, 102, 0, 0.02)', padding: '0.65rem 0.85rem', width: '100%', borderRadius: '10px', height: 'auto' }}
+                >
+                  <i className="fa-solid fa-download" style={{ color: 'var(--orange-primary)', fontSize: '0.95rem' }}></i>
+                  <span style={{ fontSize: '0.85rem' }}>Template CSV Petugas</span>
+                </button>
+
+                <button 
+                  onClick={downloadSlsTemplate} 
+                  className="sidebar-item" 
+                  style={{ border: '1px solid rgba(255, 102, 0, 0.15)', background: 'rgba(255, 102, 0, 0.02)', padding: '0.65rem 0.85rem', width: '100%', borderRadius: '10px', height: 'auto' }}
+                >
+                  <i className="fa-solid fa-download" style={{ color: 'var(--orange-primary)', fontSize: '0.95rem' }}></i>
+                  <span style={{ fontSize: '0.85rem' }}>Template CSV SLS</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column: File Upload Area */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+            
+            {/* Card 3: Upload Pegawai CSV */}
+            <div className="glass-card upload-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <h3 className="panel-title" style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0' }}>
+                <i className="fa-solid fa-file-csv"></i> Unggah Data Pegawai / Petugas CSV
+              </h3>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0' }}>
+                Unggah file CSV pegawai yang berisi kolom target pencacahan dan progres pengerjaan (OPEN, DRAFT, dll).
+              </p>
+
+              <div 
+                className="upload-zone"
+                onClick={() => fileInputPetugasRef.current && fileInputPetugasRef.current.click()}
+              >
+                <i className="fa-solid fa-cloud-arrow-up upload-icon"></i>
+                {filePetugas ? (
+                  <div>
+                    <div className="file-info">{filePetugas.name}</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                      {(filePetugas.size / 1024).toFixed(1)} KB • Klik untuk mengganti
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="file-info">Pilih atau Seret File CSV Petugas</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                      Format delimiter harus berupa titik koma (<code>;</code>)
+                    </div>
+                  </div>
+                )}
+                <input 
+                  type="file" 
+                  accept=".csv"
+                  ref={fileInputPetugasRef}
+                  style={{ display: 'none' }}
+                  onChange={(e) => handleFileChange(e, 'petugas')}
+                />
+              </div>
+
+              {msgPetugas && (
+                <div className={`alert-message ${msgPetugas.type}`}>
+                  <i className={msgPetugas.type === 'success' ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark'}></i>
+                  <span>{msgPetugas.text}</span>
+                </div>
+              )}
+
+              <button
+                onClick={() => handleUpload('petugas')}
+                disabled={!filePetugas || uploadingPetugas}
+                className="upload-btn"
+              >
+                {uploadingPetugas ? (
+                  <>
+                    <div className="loading-spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderTopColor: '#fff' }}></div>
+                    <span>Sedang Mengunggah...</span>
+                  </>
+                ) : (
+                  <>
+                    <i className="fa-solid fa-upload"></i>
+                    <span>Unggah dan Proses Data Petugas</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* Card 4: Upload SLS CSV */}
+            <div className="glass-card upload-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <h3 className="panel-title" style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0' }}>
+                <i className="fa-solid fa-file-csv"></i> Unggah Data Wilayah (SLS) CSV
+              </h3>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0' }}>
+                Unggah file CSV SLS untuk memperbarui rincian target per desa, kecamatan, dan wilayah SLS terkait.
+              </p>
+
+              <div 
+                className="upload-zone"
+                onClick={() => fileInputSlsRef.current && fileInputSlsRef.current.click()}
+              >
+                <i className="fa-solid fa-cloud-arrow-up upload-icon"></i>
+                {fileSls ? (
+                  <div>
+                    <div className="file-info">{fileSls.name}</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                      {(fileSls.size / 1024).toFixed(1)} KB • Klik untuk mengganti
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="file-info">Pilih atau Seret File CSV SLS</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                      Format delimiter harus berupa titik koma (<code>;</code>)
+                    </div>
+                  </div>
+                )}
+                <input 
+                  type="file" 
+                  accept=".csv"
+                  ref={fileInputSlsRef}
+                  style={{ display: 'none' }}
+                  onChange={(e) => handleFileChange(e, 'sls')}
+                />
+              </div>
+
+              {msgSls && (
+                <div className={`alert-message ${msgSls.type}`}>
+                  <i className={msgSls.type === 'success' ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark'}></i>
+                  <span>{msgSls.text}</span>
+                </div>
+              )}
+
+              <button
+                onClick={() => handleUpload('sls')}
+                disabled={!fileSls || uploadingSls}
+                className="upload-btn"
+              >
+                {uploadingSls ? (
+                  <>
+                    <div className="loading-spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderTopColor: '#fff' }}></div>
+                    <span>Sedang Mengunggah...</span>
+                  </>
+                ) : (
+                  <>
+                    <i className="fa-solid fa-upload"></i>
+                    <span>Unggah dan Proses Data SLS</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+          </div>
+        </div>
+      ) : (
+        /* Kelola Tautan Manajerial Tab */
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          
+          {/* Sub Navigation Panel */}
+          <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid rgba(15, 23, 42, 0.04)', paddingBottom: '0.5rem', flexWrap: 'wrap' }}>
+            <button
+              onClick={() => setLinkPanelTab('links')}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                borderBottom: linkPanelTab === 'links' ? '3px solid var(--orange-primary)' : '3px solid transparent',
+                color: linkPanelTab === 'links' ? 'var(--text-main)' : 'var(--text-muted)',
+                padding: '0.4rem 0.8rem',
+                fontWeight: 750,
+                fontSize: '0.85rem',
+                cursor: 'pointer',
+                transition: 'var(--transition)'
+              }}
+            >
+              <i className="fa-solid fa-link" style={{ marginRight: '0.35rem' }}></i>
+              Kelola Tautan
+            </button>
+            
+            <button
+              onClick={() => setLinkPanelTab('categories')}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                borderBottom: linkPanelTab === 'categories' ? '3px solid var(--orange-primary)' : '3px solid transparent',
+                color: linkPanelTab === 'categories' ? 'var(--text-main)' : 'var(--text-muted)',
+                padding: '0.4rem 0.8rem',
+                fontWeight: 750,
+                fontSize: '0.85rem',
+                cursor: 'pointer',
+                transition: 'var(--transition)'
+              }}
+            >
+              <i className="fa-solid fa-tags" style={{ marginRight: '0.35rem' }}></i>
+              Kelola Kategori
+            </button>
+          </div>
+
+          {linkPanelTab === 'links' ? (
+            /* Sub Tab 1: Manage Links */
+            <div className="workspace" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '1.5rem', alignItems: 'start' }}>
+              
+              {/* Left Panel: Link Table List */}
+              <div className="glass-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <h3 className="panel-title" style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0' }}>
+                  <i className="fa-solid fa-list"></i> Daftar Tautan Terdaftar
+                </h3>
+                
+                {linksLoading ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', padding: '2rem 0', justifyContent: 'center' }}>
+                    <div className="loading-spinner"></div>
+                    <span>Memuat data link...</span>
+                  </div>
+                ) : linksError ? (
+                  <div style={{ color: '#dc2626', padding: '1.5rem 0', textAlign: 'center' }}>{linksError}</div>
+                ) : linksList.length === 0 ? (
+                  <div style={{ color: 'var(--text-muted)', padding: '3rem 0', textAlign: 'center' }}>
+                    <i className="fa-solid fa-link-slash" style={{ fontSize: '2rem', marginBottom: '0.5rem', opacity: 0.5 }}></i>
+                    <p>Belum ada tautan penting yang disimpan.</p>
+                  </div>
+                ) : (
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem', textAlign: 'left' }}>
+                      <thead>
+                        <tr style={{ borderBottom: '2px solid rgba(15, 23, 42, 0.05)', color: 'var(--text-muted)' }}>
+                          <th style={{ padding: '0.5rem' }}>Judul & URL</th>
+                          <th style={{ padding: '0.5rem' }}>Kategori</th>
+                          <th style={{ padding: '0.5rem', textAlign: 'right' }}>Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {linksList.map(link => {
+                          const cat = categoriesList.find(c => c.id === link.category);
+                          return (
+                            <tr key={link.id} style={{ borderBottom: '1px solid rgba(15, 23, 42, 0.05)' }}>
+                              <td style={{ padding: '0.75rem 0.5rem', maxWidth: '300px' }}>
+                                <div style={{ fontWeight: 700, color: 'var(--text-main)', wordBreak: 'break-word' }}>{link.title}</div>
+                                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '280px', marginTop: '0.15rem' }}>
+                                  <a href={link.url} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>{link.url}</a>
+                                </div>
+                              </td>
+                              <td style={{ padding: '0.75rem 0.5rem', verticalAlign: 'middle' }}>
+                                <span style={{ 
+                                  fontSize: '0.68rem', 
+                                  fontWeight: 700, 
+                                  textTransform: 'uppercase', 
+                                  color: cat?.color || 'var(--orange-primary)',
+                                  background: `${cat?.color || 'var(--orange-primary)'}12`,
+                                  padding: '0.15rem 0.4rem',
+                                  borderRadius: '4px',
+                                  whiteSpace: 'nowrap'
+                                }}>
+                                  {cat?.name || link.category}
+                                </span>
+                              </td>
+                              <td style={{ padding: '0.75rem 0.5rem', textAlign: 'right', verticalAlign: 'middle' }}>
+                                <div style={{ display: 'flex', gap: '0.35rem', justifyContent: 'flex-end' }}>
+                                  <button
+                                    onClick={() => startEditLink(link)}
+                                    title="Edit Tautan"
+                                    style={{
+                                      background: 'rgba(255, 102, 0, 0.05)',
+                                      border: '1px solid rgba(255, 102, 0, 0.15)',
+                                      color: 'var(--orange-dark)',
+                                      width: '30px',
+                                      height: '30px',
+                                      borderRadius: '6px',
+                                      cursor: 'pointer',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      transition: 'var(--transition)'
+                                    }}
+                                    onMouseOver={(e) => { e.currentTarget.style.background = 'var(--orange-primary)'; e.currentTarget.style.color = '#fff'; }}
+                                    onMouseOut={(e) => { e.currentTarget.style.background = 'rgba(255, 102, 0, 0.05)'; e.currentTarget.style.color = 'var(--orange-dark)'; }}
+                                  >
+                                    <i className="fa-solid fa-pen-to-square" style={{ fontSize: '0.75rem' }}></i>
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteLink(link.id, link.title)}
+                                    title="Hapus Tautan"
+                                    style={{
+                                      background: 'rgba(220, 38, 38, 0.03)',
+                                      border: '1px solid rgba(220, 38, 38, 0.15)',
+                                      color: '#dc2626',
+                                      width: '30px',
+                                      height: '30px',
+                                      borderRadius: '6px',
+                                      cursor: 'pointer',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      transition: 'var(--transition)'
+                                    }}
+                                    onMouseOver={(e) => { e.currentTarget.style.background = '#dc2626'; e.currentTarget.style.color = '#fff'; }}
+                                    onMouseOut={(e) => { e.currentTarget.style.background = 'rgba(220, 38, 38, 0.03)'; e.currentTarget.style.color = '#dc2626'; }}
+                                  >
+                                    <i className="fa-solid fa-trash-can" style={{ fontSize: '0.75rem' }}></i>
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Right Panel: Link CRUD Form */}
+              <div className="glass-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <h3 className="panel-title" style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0' }}>
+                  <i className="fa-solid fa-circle-plus"></i> {editId ? `Edit Tautan (ID: #${editId})` : 'Tambah Tautan Baru'}
+                </h3>
+
+                <form onSubmit={handleLinkSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <div className="filter-group" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Kategori</label>
+                    <select
+                      value={formCategory}
+                      onChange={(e) => setFormCategory(e.target.value)}
+                      style={{ width: '100%', padding: '0.6rem 0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.5)', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none' }}
+                    >
+                      {categoriesList.map(cat => (
+                        <option key={cat.id} value={cat.id}>{cat.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="filter-group" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Judul Tautan</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Masukkan judul tautan..."
+                      value={formTitle}
+                      onChange={(e) => setFormTitle(e.target.value)}
+                      style={{ width: '100%', padding: '0.6rem 0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.5)', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none' }}
+                    />
+                  </div>
+
+                  <div className="filter-group" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>URL Tautan</label>
+                    <input
+                      type="url"
+                      required
+                      placeholder="https://example.com"
+                      value={formUrl}
+                      onChange={(e) => setFormUrl(e.target.value)}
+                      style={{ width: '100%', padding: '0.6rem 0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.5)', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none' }}
+                    />
+                  </div>
+
+                  <div className="filter-group" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Deskripsi</label>
+                    <textarea
+                      rows={3}
+                      placeholder="Masukkan deskripsi singkat tautan..."
+                      value={formDescription}
+                      onChange={(e) => setFormDescription(e.target.value)}
+                      style={{ width: '100%', padding: '0.6rem 0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.5)', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none', resize: 'vertical' }}
+                    />
+                  </div>
+
+                  <div className="filter-group" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Tag (Pisahkan dengan koma)</label>
+                    <input
+                      type="text"
+                      placeholder="Pedoman, PPL, Teknis"
+                      value={formTags}
+                      onChange={(e) => setFormTags(e.target.value)}
+                      style={{ width: '100%', padding: '0.6rem 0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.5)', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none' }}
+                    />
+                  </div>
+
+                  {linkMsg && (
+                    <div className={`alert-message ${linkMsg.type}`} style={{ margin: 0, padding: '0.6rem 0.75rem', fontSize: '0.8rem' }}>
+                      <i className={linkMsg.type === 'success' ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark'}></i>
+                      <span>{linkMsg.text}</span>
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+                    <button
+                      type="submit"
+                      disabled={managingLink}
+                      className="upload-btn"
+                      style={{ flexGrow: 1, padding: '0.65rem' }}
+                    >
+                      {managingLink ? (
+                        <div className="loading-spinner" style={{ width: '16px', height: '16px', borderTopColor: '#fff' }}></div>
+                      ) : editId ? (
+                        <>
+                          <i className="fa-solid fa-circle-check"></i> Perbarui Tautan
+                        </>
+                      ) : (
+                        <>
+                          <i className="fa-solid fa-plus"></i> Tambah Tautan
+                        </>
+                      )}
+                    </button>
+
+                    {editId && (
+                      <button
+                        type="button"
+                        onClick={cancelEditLink}
+                        className="reset-filter-btn"
+                        style={{ margin: 0, padding: '0.65rem' }}
+                      >
+                        Batal
+                      </button>
+                    )}
+                  </div>
+                </form>
+              </div>
+            </div>
+          ) : (
+            /* Sub Tab 2: Manage Categories */
+            <div className="workspace" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '1.5rem', alignItems: 'start' }}>
+              
+              {/* Left Panel: Category Table List */}
+              <div className="glass-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <h3 className="panel-title" style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0' }}>
+                  <i className="fa-solid fa-tags"></i> Daftar Kategori Terdaftar
+                </h3>
+                
+                {linksLoading ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', padding: '2rem 0', justifyContent: 'center' }}>
+                    <div className="loading-spinner"></div>
+                    <span>Memuat kategori...</span>
+                  </div>
+                ) : categoriesList.length === 0 ? (
+                  <div style={{ color: 'var(--text-muted)', padding: '3rem 0', textAlign: 'center' }}>
+                    <i className="fa-solid fa-tag" style={{ fontSize: '2rem', marginBottom: '0.5rem', opacity: 0.5 }}></i>
+                    <p>Belum ada kategori terdaftar.</p>
+                  </div>
+                ) : (
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem', textAlign: 'left' }}>
+                      <thead>
+                        <tr style={{ borderBottom: '2px solid rgba(15, 23, 42, 0.05)', color: 'var(--text-muted)' }}>
+                          <th style={{ padding: '0.5rem' }}>Ikon</th>
+                          <th style={{ padding: '0.5rem' }}>ID (Slug)</th>
+                          <th style={{ padding: '0.5rem' }}>Nama Kategori</th>
+                          <th style={{ padding: '0.5rem', textAlign: 'right' }}>Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {categoriesList.map(cat => (
+                          <tr key={cat.id} style={{ borderBottom: '1px solid rgba(15, 23, 42, 0.05)' }}>
+                            <td style={{ padding: '0.75rem 0.5rem', verticalAlign: 'middle' }}>
+                              <div style={{ 
+                                width: '28px', 
+                                height: '28px', 
+                                borderRadius: '50%', 
+                                background: `${cat.color}15`, 
+                                color: cat.color, 
+                                display: 'flex', 
+                                alignItems: 'center', 
+                                justifyContent: 'center',
+                                fontSize: '0.85rem'
+                              }}>
+                                <i className={cat.icon || 'fa-solid fa-tag'}></i>
+                              </div>
+                            </td>
+                            <td style={{ padding: '0.75rem 0.5rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                              <code>{cat.id}</code>
+                            </td>
+                            <td style={{ padding: '0.75rem 0.5rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                              {cat.name}
+                            </td>
+                            <td style={{ padding: '0.75rem 0.5rem', textAlign: 'right', verticalAlign: 'middle' }}>
+                              <button
+                                onClick={() => handleDeleteCategory(cat.id, cat.name)}
+                                title="Hapus Kategori"
+                                style={{
+                                  background: 'rgba(220, 38, 38, 0.03)',
+                                  border: '1px solid rgba(220, 38, 38, 0.15)',
+                                  color: '#dc2626',
+                                  width: '30px',
+                                  height: '30px',
+                                  borderRadius: '6px',
+                                  cursor: 'pointer',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  transition: 'var(--transition)'
+                                }}
+                                onMouseOver={(e) => { e.currentTarget.style.background = '#dc2626'; e.currentTarget.style.color = '#fff'; }}
+                                onMouseOut={(e) => { e.currentTarget.style.background = 'rgba(220, 38, 38, 0.03)'; e.currentTarget.style.color = '#dc2626'; }}
+                              >
+                                <i className="fa-solid fa-trash-can" style={{ fontSize: '0.75rem' }}></i>
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Right Panel: Category Addition Form */}
+              <div className="glass-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <h3 className="panel-title" style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0' }}>
+                  <i className="fa-solid fa-folder-plus"></i> Tambah Kategori Baru
+                </h3>
+
+                <form onSubmit={handleCategorySubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <div className="filter-group" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>ID Kategori (slug / huruf kecil, strip, tanpa spasi)</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="contoh: panduan-video"
+                      value={catFormId}
+                      onChange={(e) => setCatFormId(e.target.value.toLowerCase().replace(/[^a-z0-9\-]/g, ''))}
+                      style={{ width: '100%', padding: '0.6rem 0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.5)', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none' }}
+                    />
+                  </div>
+
+                  <div className="filter-group" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Nama Kategori</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="contoh: Video Tutorial Lapangan"
+                      value={catFormName}
+                      onChange={(e) => setCatFormName(e.target.value)}
+                      style={{ width: '100%', padding: '0.6rem 0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.5)', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none' }}
+                    />
+                  </div>
+
+                  <div className="filter-group" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Ikon</label>
+                    <select
+                      value={catFormIcon}
+                      onChange={(e) => setCatFormIcon(e.target.value)}
+                      style={{ width: '100%', padding: '0.6rem 0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.5)', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none' }}
+                    >
+                      {iconPresets.map(preset => (
+                        <option key={preset.value} value={preset.value}>{preset.label}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="filter-group" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Warna Aksen</label>
+                    <select
+                      value={catFormColor}
+                      onChange={(e) => setCatFormColor(e.target.value)}
+                      style={{ width: '100%', padding: '0.6rem 0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.5)', fontFamily: 'inherit', fontSize: '0.85rem', outline: 'none' }}
+                    >
+                      {colorPresets.map(preset => (
+                        <option key={preset.value} value={preset.value}>{preset.label}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {catMsg && (
+                    <div className={`alert-message ${catMsg.type}`} style={{ margin: 0, padding: '0.6rem 0.75rem', fontSize: '0.8rem' }}>
+                      <i className={catMsg.type === 'success' ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark'}></i>
+                      <span>{catMsg.text}</span>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={managingCat}
+                    className="upload-btn"
+                    style={{ padding: '0.65rem', marginTop: '0.5rem' }}
+                  >
+                    {managingCat ? (
+                      <div className="loading-spinner" style={{ width: '16px', height: '16px', borderTopColor: '#fff' }}></div>
+                    ) : (
+                      <>
+                        <i className="fa-solid fa-plus"></i> Tambah Kategori
+                      </>
+                    )}
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
