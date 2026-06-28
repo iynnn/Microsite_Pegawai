@@ -2,6 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { getApiUrl } from '../config';
 
 export default function Manajerial() {
+  const [isAuthorized, setIsAuthorized] = useState(sessionStorage.getItem('managerial_logged_in') === 'true');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loginError, setLoginError] = useState('');
+
   const [links, setLinks] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -35,9 +40,30 @@ export default function Manajerial() {
     }
   };
 
+  const handleLogin = (e) => {
+    e.preventDefault();
+    setLoginError('');
+    if (passwordInput === 'iyatawwa10') {
+      sessionStorage.setItem('managerial_logged_in', 'true');
+      setIsAuthorized(true);
+      setPasswordInput('');
+    } else {
+      setLoginError('Password salah!');
+    }
+  };
+
+  const handleLogout = () => {
+    sessionStorage.removeItem('managerial_logged_in');
+    setIsAuthorized(false);
+    setPasswordInput('');
+    setLoginError('');
+  };
+
   useEffect(() => {
-    fetchLinks();
-  }, []);
+    if (isAuthorized) {
+      fetchLinks();
+    }
+  }, [isAuthorized]);
 
   const handleCopyLink = (url, id) => {
     navigator.clipboard.writeText(url);
@@ -69,8 +95,104 @@ export default function Manajerial() {
     );
   });
 
+  if (!isAuthorized) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', padding: '1rem' }}>
+        <div className="glass-card" style={{ width: '100%', maxWidth: '400px', padding: '2.5rem 2rem', display: 'flex', flexDirection: 'column', gap: '1.5rem', boxShadow: 'var(--shadow-hover)' }}>
+          <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div style={{ background: 'linear-gradient(135deg, var(--orange-light), var(--orange-primary))', width: '56px', height: '56px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto', boxShadow: '0 8px 24px rgba(255, 102, 0, 0.2)', color: '#fff', fontSize: '1.6rem' }}>
+              <i className="fa-solid fa-lock"></i>
+            </div>
+            <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '0.5rem' }}>Akses Manajerial</h2>
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Masukkan password untuk mengakses halaman manajerial</p>
+          </div>
+
+          <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div className="filter-group" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}><i className="fa-solid fa-key"></i> Password</label>
+              <div style={{ position: 'relative', width: '100%' }}>
+                <input 
+                  type={showPassword ? "text" : "password"} 
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  style={{ width: '100%', padding: '0.75rem 2.75rem 0.75rem 1rem', border: '1px solid var(--glass-border)', borderRadius: '10px', background: 'rgba(255, 255, 255, 0.5)', fontFamily: 'inherit', fontSize: '0.9rem', outline: 'none', boxSizing: 'border-box' }}
+                  placeholder="Masukkan password..."
+                  required
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  style={{
+                    position: 'absolute',
+                    right: '0.85rem',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--text-secondary)',
+                    cursor: 'pointer',
+                    fontSize: '1rem',
+                    padding: '0.25rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transition: 'var(--transition)'
+                  }}
+                  title={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                >
+                  <i className={`fa-solid ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+                </button>
+              </div>
+            </div>
+
+            {loginError && (
+              <div className="alert-message error" style={{ margin: '0', display: 'flex', gap: '0.5rem', alignItems: 'center', fontSize: '0.8rem', padding: '0.75rem' }}>
+                <i className="fa-solid fa-circle-xmark"></i>
+                <span>{loginError}</span>
+              </div>
+            )}
+
+            <button 
+              type="submit" 
+              className="upload-btn" 
+              style={{ width: '100%', padding: '0.75rem', fontWeight: 700, marginTop: '0.5rem' }}
+            >
+              <i className="fa-solid fa-right-to-bracket"></i> Masuk Ke Halaman Manajerial
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      
+      {/* Title & Logout Header */}
+      <div className="glass-card" style={{ padding: '1rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <i className="fa-solid fa-folder-open" style={{ fontSize: '1.4rem', color: 'var(--orange-primary)' }}></i>
+          <span style={{ fontWeight: 800, fontSize: '1.15rem', color: 'var(--text-main)' }}>Halaman Manajerial BPS Barru</span>
+        </div>
+        <button 
+          onClick={handleLogout} 
+          className="reset-filter-btn" 
+          style={{ 
+            margin: 0, 
+            padding: '0.5rem 1rem', 
+            fontSize: '0.85rem',
+            borderColor: '#dc2626', 
+            color: '#dc2626', 
+            background: 'rgba(220, 38, 38, 0.02)',
+            height: 'auto'
+          }}
+          onMouseOver={(e) => { e.currentTarget.style.background = '#dc2626'; e.currentTarget.style.color = '#fff'; }}
+          onMouseOut={(e) => { e.currentTarget.style.background = 'rgba(220, 38, 38, 0.02)'; e.currentTarget.style.color = '#dc2626'; }}
+        >
+          <i className="fa-solid fa-lock" style={{ marginRight: '0.35rem' }}></i> Kunci Halaman
+        </button>
+      </div>
       
       {/* Search Panel (1 Column Width) */}
       <div className="glass-card filter-card" style={{ display: 'flex', justifyContent: 'space-between', gap: '1.5rem', flexWrap: 'wrap' }}>

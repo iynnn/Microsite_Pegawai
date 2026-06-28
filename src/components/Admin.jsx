@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { getApiUrl } from '../config';
+import * as XLSX from 'xlsx';
 
 export default function Admin({ onUploadSuccess }) {
   // Auth states
@@ -24,6 +25,7 @@ export default function Admin({ onUploadSuccess }) {
   const [uploadingSls, setUploadingSls] = useState(false);
   const [msgSls, setMsgSls] = useState(null); // { type: 'success' | 'error', text: '' }
   const fileInputSlsRef = useRef(null);
+  const [dragOver, setDragOver] = useState({ petugas: false, sls: false });
 
   // Link management states
   const [adminSubTab, setAdminSubTab] = useState('csv_upload'); // 'csv_upload' | 'manage_links'
@@ -175,18 +177,156 @@ export default function Admin({ onUploadSuccess }) {
     document.body.removeChild(link);
   };
 
+  // Process file (CSV or Excel) and normalize values client-side
+  const processFile = useCallback((file, type) => {
+    if (!file) return;
+    const ext = file.name.split('.').pop().toLowerCase();
+    const isExcel = ext === 'xlsx' || ext === 'xls';
+    const isCsv = ext === 'csv';
+    if (!isExcel && !isCsv) {
+      const msg = { type: 'error', text: 'Format file tidak didukung. Gunakan CSV atau Excel (.xlsx/.xls).' };
+      if (type === 'petugas') setMsgPetugas(msg); else setMsgSls(msg);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        let rows = [];
+        if (isExcel) {
+          const wb = XLSX.read(e.target.result, { type: 'array' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+        } else {
+          // CSV: try semicolon first, then comma
+          const text = new TextDecoder('utf-8').decode(new Uint8Array(e.target.result));
+          const lines = text.trim().split(/\r?\n/);
+          const delimiter = lines[0].includes(';') ? ';' : ',';
+          rows = lines.map(line => line.split(delimiter).map(cell => {
+            let clean = cell.trim();
+            if (clean.startsWith('"') && clean.endsWith('"')) {
+              clean = clean.substring(1, clean.length - 1).replace(/""/g, '"');
+            }
+            return clean;
+          }));
+        }
+
+        if (rows.length < 2) {
+          const msg = { type: 'error', text: 'File kosong atau tidak memiliki data yang cukup.' };
+          if (type === 'petugas') setMsgPetugas(msg); else setMsgSls(msg);
+          return;
+        }
+
+        const headers = rows[0].map(h => String(h).trim());
+        const dataRows = rows.slice(1).filter(r => r.some(cell => String(cell).trim() !== ''));
+
+        // Target headers to be normalized to match php backend keys exactly
+        const expectedHeaders = {
+          petugas: ['username', 'role', 'total', 'OPEN', 'DRAFT', 'SUBMITTED BY Pencacah', 'SUBMITTED RESPONDENT', 'APPROVED BY Pengawas', 'REJECTED BY Pengawas', 'REJECTED BY Admin Kabupaten', 'REVOKED BY Pengawas'],
+          sls: ['regionCode', 'totalRegion', 'username', 'OPEN', 'DRAFT', 'SUBMITTED BY Pencacah', 'SUBMITTED RESPONDENT', 'APPROVED BY Pengawas', 'REJECTED BY Pengawas', 'REJECTED BY Admin Kabupaten', 'REVOKED BY Pengawas']
+        };
+
+        // Match case-insensitively and normalize headers
+        for (let idx = 0; idx < headers.length; idx++) {
+          const rawHeader = headers[idx];
+          const cleanHeader = rawHeader.toLowerCase().replace(/[\s_\-]/g, '');
+          
+          const targets = expectedHeaders[type];
+          const match = targets.find(t => {
+            const cleanT = t.toLowerCase().replace(/[\s_\-]/g, '');
+            // Map idsubsls or idsubssls or id_subsls to regionCode for SLS
+            if (type === 'sls' && cleanT === 'regioncode' && (cleanHeader === 'idsubsls' || cleanHeader === 'idsubssls')) {
+              return true;
+            }
+            return cleanHeader === cleanT;
+          });
+          
+          if (match) {
+            headers[idx] = match;
+          }
+        }
+
+        // Find index of regionCode for SLS type
+        const regionCodeIndex = headers.indexOf('regionCode');
+
+        // Clean values, format scientific notation, strip single quote prefix
+        const cleanDataRows = dataRows.map(row => {
+          const newRow = [];
+          for (let i = 0; i < headers.length; i++) {
+            let val = row[i] !== undefined ? String(row[i]).trim() : '';
+            if (type === 'sls' && i === regionCodeIndex) {
+              // Strip surrounding double quotes if any
+              if (val.startsWith('"') && val.endsWith('"')) {
+                val = val.slice(1, -1).trim();
+              }
+              // Strip leading single quote
+              if (val.startsWith("'")) {
+                val = val.substring(1).trim();
+              }
+              // Check for scientific notation (e.g. 7.310e15 or 7.31001e+15)
+              if (/e/i.test(val)) {
+                const num = Number(val);
+                if (!isNaN(num)) {
+                  val = num.toFixed(0);
+                }
+              }
+              // Strip any trailing decimal part (e.g. 7310010006000400.0)
+              if (val.includes('.')) {
+                val = val.split('.')[0];
+              }
+            }
+            newRow.push(val);
+          }
+          return newRow;
+        });
+
+        // Convert the cleaned/normalized rows to a semicolon-delimited CSV string manually
+        // to avoid local regional formatting settings or type coercion bugs in sheet_to_csv
+        const csvText = [headers, ...cleanDataRows].map(row => 
+          row.map(cell => {
+            const val = String(cell);
+            // If cell contains semicolon, newline, carriage return, or double quote, escape it
+            if (val.includes(';') || val.includes('\n') || val.includes('\r') || val.includes('"')) {
+              return '"' + val.replace(/"/g, '""') + '"';
+            }
+            return val;
+          }).join(';')
+        ).join('\r\n');
+
+        const csvBlob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+        
+        const originalName = file.name;
+        const baseName = originalName.substring(0, originalName.lastIndexOf('.')) || originalName;
+        const csvFile = new File([csvBlob], `${baseName}.csv`, { type: 'text/csv' });
+
+        if (type === 'petugas') {
+          setFilePetugas(csvFile);
+          setMsgPetugas(null);
+        } else {
+          setFileSls(csvFile);
+          setMsgSls(null);
+        }
+      } catch (err) {
+        const msg = { type: 'error', text: `Gagal memproses file: ${err.message}` };
+        if (type === 'petugas') setMsgPetugas(msg); else setMsgSls(msg);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }, []);
+
   // Handle file select
   const handleFileChange = (e, type) => {
     const selectedFile = e.target.files[0];
-    if (selectedFile) {
-      if (type === 'petugas') {
-        setFilePetugas(selectedFile);
-        setMsgPetugas(null);
-      } else {
-        setFileSls(selectedFile);
-        setMsgSls(null);
-      }
-    }
+    if (selectedFile) processFile(selectedFile, type);
+    e.target.value = '';
+  };
+
+  // Handle drag-drop events
+  const handleDrop = (e, type) => {
+    e.preventDefault();
+    setDragOver(p => ({ ...p, [type]: false }));
+    const file = e.dataTransfer.files[0];
+    if (file) processFile(file, type);
   };
 
   // Upload handler
@@ -715,38 +855,44 @@ export default function Admin({ onUploadSuccess }) {
           {/* Right Column: File Upload Area */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
             
-            {/* Card 3: Upload Pegawai CSV */}
+            {/* Card 3: Upload Pegawai */}
             <div className="glass-card upload-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <h3 className="panel-title" style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0' }}>
-                <i className="fa-solid fa-file-csv"></i> Unggah Data Pegawai / Petugas CSV
+                <i className="fa-solid fa-file-arrow-up"></i> Unggah Data Petugas
               </h3>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0' }}>
-                Unggah file CSV pegawai yang berisi kolom target pencacahan dan progres pengerjaan (OPEN, DRAFT, dll).
+                File CSV atau Excel berisi kolom target pencacahan dan progres pengerjaan (OPEN, DRAFT, dll).
               </p>
 
-              <div 
-                className="upload-zone"
+              <div
+                className={`upload-zone ${dragOver.petugas ? 'drag-over' : ''}`}
                 onClick={() => fileInputPetugasRef.current && fileInputPetugasRef.current.click()}
+                onDragOver={(e) => { e.preventDefault(); setDragOver(p => ({ ...p, petugas: true })); }}
+                onDragLeave={() => setDragOver(p => ({ ...p, petugas: false }))}
+                onDrop={(e) => handleDrop(e, 'petugas')}
               >
                 <i className="fa-solid fa-cloud-arrow-up upload-icon"></i>
                 {filePetugas ? (
                   <div>
-                    <div className="file-info">{filePetugas.name}</div>
+                    <div className="file-info" style={{ color: '#16a34a', fontWeight: 600 }}>
+                      <i className="fa-solid fa-circle-check" style={{ marginRight: '0.35rem' }}></i>
+                      {filePetugas.name}
+                    </div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                      {(filePetugas.size / 1024).toFixed(1)} KB • Klik untuk mengganti
+                      {(filePetugas.size / 1024).toFixed(1)} KB — Klik untuk mengganti file
                     </div>
                   </div>
                 ) : (
                   <div>
-                    <div className="file-info">Pilih atau Seret File CSV Petugas</div>
+                    <div className="file-info">Seret file ke sini atau klik untuk memilih</div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                      Format delimiter harus berupa titik koma (<code>;</code>)
+                      Format yang didukung: <code>.csv</code> atau <code>.xlsx</code> / <code>.xls</code>
                     </div>
                   </div>
                 )}
-                <input 
-                  type="file" 
-                  accept=".csv"
+                <input
+                  type="file"
+                  accept=".csv,.xlsx,.xls"
                   ref={fileInputPetugasRef}
                   style={{ display: 'none' }}
                   onChange={(e) => handleFileChange(e, 'petugas')}
@@ -760,57 +906,75 @@ export default function Admin({ onUploadSuccess }) {
                 </div>
               )}
 
-              <button
-                onClick={() => handleUpload('petugas')}
-                disabled={!filePetugas || uploadingPetugas}
-                className="upload-btn"
-              >
-                {uploadingPetugas ? (
-                  <>
-                    <div className="loading-spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderTopColor: '#fff' }}></div>
-                    <span>Sedang Mengunggah...</span>
-                  </>
-                ) : (
-                  <>
-                    <i className="fa-solid fa-upload"></i>
-                    <span>Unggah dan Proses Data Petugas</span>
-                  </>
-                )}
-              </button>
+              {filePetugas && (
+                <div style={{ display: 'flex', gap: '0.65rem' }}>
+                  <button
+                    onClick={() => handleUpload('petugas')}
+                    disabled={uploadingPetugas}
+                    className="upload-btn"
+                    style={{ flex: 1, padding: '0.65rem' }}
+                  >
+                    {uploadingPetugas ? (
+                      <><div className="loading-spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderTopColor: '#fff' }}></div><span>Mengunggah...</span></>
+                    ) : (
+                      <><i className="fa-solid fa-upload"></i><span>Unggah ke Database</span></>
+                    )}
+                  </button>
+                  <button
+                    className="reset-filter-btn"
+                    style={{ padding: '0.65rem 1rem', fontSize: '0.85rem', margin: 0 }}
+                    onClick={() => {
+                      setFilePetugas(null);
+                      if (fileInputPetugasRef.current) fileInputPetugasRef.current.value = '';
+                      setMsgPetugas(null);
+                    }}
+                    disabled={uploadingPetugas}
+                    title="Batalkan pilihan file"
+                  >
+                    <i className="fa-solid fa-trash-can"></i> Hapus
+                  </button>
+                </div>
+              )}
             </div>
 
-            {/* Card 4: Upload SLS CSV */}
+            {/* Card 4: Upload SLS */}
             <div className="glass-card upload-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <h3 className="panel-title" style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0' }}>
-                <i className="fa-solid fa-file-csv"></i> Unggah Data Wilayah (SLS) CSV
+                <i className="fa-solid fa-file-arrow-up"></i> Unggah Data Wilayah (SLS)
               </h3>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0' }}>
-                Unggah file CSV SLS untuk memperbarui rincian target per desa, kecamatan, dan wilayah SLS terkait.
+                File CSV atau Excel SLS untuk memperbarui rincian target per desa, kecamatan, dan wilayah SLS terkait.
               </p>
 
-              <div 
-                className="upload-zone"
+              <div
+                className={`upload-zone ${dragOver.sls ? 'drag-over' : ''}`}
                 onClick={() => fileInputSlsRef.current && fileInputSlsRef.current.click()}
+                onDragOver={(e) => { e.preventDefault(); setDragOver(p => ({ ...p, sls: true })); }}
+                onDragLeave={() => setDragOver(p => ({ ...p, sls: false }))}
+                onDrop={(e) => handleDrop(e, 'sls')}
               >
                 <i className="fa-solid fa-cloud-arrow-up upload-icon"></i>
                 {fileSls ? (
                   <div>
-                    <div className="file-info">{fileSls.name}</div>
+                    <div className="file-info" style={{ color: '#16a34a', fontWeight: 600 }}>
+                      <i className="fa-solid fa-circle-check" style={{ marginRight: '0.35rem' }}></i>
+                      {fileSls.name}
+                    </div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                      {(fileSls.size / 1024).toFixed(1)} KB • Klik untuk mengganti
+                      {(fileSls.size / 1024).toFixed(1)} KB — Klik untuk mengganti file
                     </div>
                   </div>
                 ) : (
                   <div>
-                    <div className="file-info">Pilih atau Seret File CSV SLS</div>
+                    <div className="file-info">Seret file ke sini atau klik untuk memilih</div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                      Format delimiter harus berupa titik koma (<code>;</code>)
+                      Format yang didukung: <code>.csv</code> atau <code>.xlsx</code> / <code>.xls</code>
                     </div>
                   </div>
                 )}
-                <input 
-                  type="file" 
-                  accept=".csv"
+                <input
+                  type="file"
+                  accept=".csv,.xlsx,.xls"
                   ref={fileInputSlsRef}
                   style={{ display: 'none' }}
                   onChange={(e) => handleFileChange(e, 'sls')}
@@ -824,23 +988,35 @@ export default function Admin({ onUploadSuccess }) {
                 </div>
               )}
 
-              <button
-                onClick={() => handleUpload('sls')}
-                disabled={!fileSls || uploadingSls}
-                className="upload-btn"
-              >
-                {uploadingSls ? (
-                  <>
-                    <div className="loading-spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderTopColor: '#fff' }}></div>
-                    <span>Sedang Mengunggah...</span>
-                  </>
-                ) : (
-                  <>
-                    <i className="fa-solid fa-upload"></i>
-                    <span>Unggah dan Proses Data SLS</span>
-                  </>
-                )}
-              </button>
+              {fileSls && (
+                <div style={{ display: 'flex', gap: '0.65rem' }}>
+                  <button
+                    onClick={() => handleUpload('sls')}
+                    disabled={uploadingSls}
+                    className="upload-btn"
+                    style={{ flex: 1, padding: '0.65rem' }}
+                  >
+                    {uploadingSls ? (
+                      <><div className="loading-spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderTopColor: '#fff' }}></div><span>Mengunggah...</span></>
+                    ) : (
+                      <><i className="fa-solid fa-upload"></i><span>Unggah ke Database</span></>
+                    )}
+                  </button>
+                  <button
+                    className="reset-filter-btn"
+                    style={{ padding: '0.65rem 1rem', fontSize: '0.85rem', margin: 0 }}
+                    onClick={() => {
+                      setFileSls(null);
+                      if (fileInputSlsRef.current) fileInputSlsRef.current.value = '';
+                      setMsgSls(null);
+                    }}
+                    disabled={uploadingSls}
+                    title="Batalkan pilihan file"
+                  >
+                    <i className="fa-solid fa-trash-can"></i> Hapus
+                  </button>
+                </div>
+              )}
             </div>
 
           </div>

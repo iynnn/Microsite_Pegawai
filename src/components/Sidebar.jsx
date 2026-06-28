@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function Sidebar({ activeTab, setActiveTab, timestamp, onClose }) {
+export default function Sidebar({ activeTab, setActiveTab, timestamp, onClose, onOpenChangelog }) {
   // Split timestamp by ' | ' if it contains it, to render Petugas and SLS times in separate rows
   const timestampParts = timestamp 
     ? (timestamp.includes(' | ') ? timestamp.split(' | ') : [timestamp]) 
@@ -50,9 +50,39 @@ export default function Sidebar({ activeTab, setActiveTab, timestamp, onClose })
           <i className="fa-solid fa-briefcase"></i>
           <span>Manajerial</span>
         </button>
+
+        <button 
+          className={`sidebar-item ${activeTab === 'microsite' ? 'active' : ''}`}
+          onClick={() => setActiveTab('microsite')}
+        >
+          <i className="fa-solid fa-mobile-screen-button"></i>
+          <span>Microsite Petugas</span>
+        </button>
+
+        <a 
+          href="https://s.bps.go.id/maps_se" 
+          target="_blank" 
+          rel="noreferrer" 
+          className="sidebar-item"
+          style={{ textDecoration: 'none', display: 'flex', alignItems: 'flex-start' }}
+        >
+          <i className="fa-solid fa-map-location-dot" style={{ marginTop: '0.2rem' }}></i>
+          <span style={{ lineHeight: '1.3' }}>
+            Input PSLS & Monitoring by Peta
+            <i className="fa-solid fa-arrow-up-right-from-square" style={{ fontSize: '0.65rem', marginLeft: '0.35rem', opacity: 0.6, display: 'inline-block', verticalAlign: 'middle' }}></i>
+          </span>
+        </a>
       </nav>
 
       <div className="sidebar-footer">
+        <button
+          className="sidebar-changelog-btn"
+          onClick={() => onOpenChangelog && onOpenChangelog()}
+          title="Lihat perubahan versi"
+        >
+          <i className="fa-solid fa-code-branch"></i>
+          <span>Changelog v1.2.1</span>
+        </button>
         <div className="timestamp-badge-sidebar">
           <div><i className="fa-regular fa-clock"></i> <span style={{ fontWeight: 600 }}>Pembaruan:</span></div>
           <div className="timestamp-time" style={{ fontSize: '0.78rem', marginTop: '0.25rem', lineHeight: 1.4 }}>

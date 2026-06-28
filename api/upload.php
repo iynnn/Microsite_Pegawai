@@ -134,6 +134,10 @@ try {
             
             $username = trim($row[$col_map['username']]);
             if (empty($username)) continue;
+            $username_lower = strtolower($username);
+            if ($username_lower === 'nurulaziza512@gmail.com' || $username_lower === 'anggianggrenys@gmail.com') {
+                continue;
+            }
             
             $role = trim($row[$col_map['role']]);
             $total = (int)$row[$col_map['total']];
@@ -149,8 +153,27 @@ try {
             
             // Lakukan lookup nama asli & PML
             $email_lower = strtolower($username);
-            $real_name = isset($email_to_name[$email_lower]) ? $email_to_name[$email_lower] : '';
+            if ($email_lower === 'hamdiacilo5@gmail.com') {
+                $real_name = 'Amiruddin';
+            } elseif ($email_lower === 'hajarekalestar96@gmail.com') {
+                $real_name = 'Hajar Eka Lestari';
+            } elseif ($email_lower === 'rahulramli399@gmail.com') {
+                $real_name = 'Rahul';
+            } elseif ($email_lower === 'fitrahsalsabilahafid@gmail.com') {
+                $real_name = 'Fitra Salsabila';
+            } elseif ($email_lower === 'sk.abd.rahman.haktab05@gmail.com') {
+                $real_name = 'Sk.Abd.Rahman Haktab';
+            } else {
+                $real_name = isset($email_to_name[$email_lower]) ? $email_to_name[$email_lower] : '';
+            }
             $pml_name = isset($email_to_pml[$email_lower]) ? $email_to_pml[$email_lower] : '';
+            if (empty($pml_name) || $email_lower === 'fitrahsalsabilahafid@gmail.com' || $email_lower === 'sk.abd.rahman.haktab05@gmail.com') {
+                if ($email_lower === 'fitrahsalsabilahafid@gmail.com') {
+                    $pml_name = 'Fiqhi Nurul Hidayat';
+                } elseif ($email_lower === 'sk.abd.rahman.haktab05@gmail.com') {
+                    $pml_name = 'Verawaty Sudarmin';
+                }
+            }
             
             $stmt->execute([
                 ':username' => $username,
@@ -214,6 +237,14 @@ try {
             if (empty($region_code)) continue;
             
             $username = trim($row[$col_map['username']]);
+            $username_lower = strtolower($username);
+            if ($username_lower === 'nurulaziza512@gmail.com' || $username_lower === 'anggianggrenys@gmail.com') {
+                continue;
+            }
+            // Region 7310020006000400 hanya milik Sukmawati (salwaatala12@gmail.com)
+            if ($region_code === '7310020006000400' && $username_lower !== 'salwaatala12@gmail.com') {
+                continue;
+            }
             $role = isset($col_map['role']) ? trim($row[$col_map['role']]) : 'Pencacah';
             $total_region = (int)$row[$col_map['totalRegion']];
             $open_count = (int)$row[$col_map['OPEN']];

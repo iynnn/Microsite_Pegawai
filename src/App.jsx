@@ -3,6 +3,8 @@ import Sidebar from './components/Sidebar';
 import Dashboard from './components/Dashboard';
 import Admin from './components/Admin';
 import Manajerial from './components/Manajerial';
+import MicrositeSidebar from './components/MicrositeSidebar';
+import VersionPopup from './components/VersionPopup';
 import { getApiUrl } from './config';
 
 export default function App() {
@@ -14,6 +16,7 @@ export default function App() {
   const [error, setError] = useState(null);
   const [sidebarVisible, setSidebarVisible] = useState(window.innerWidth > 1024);
   const [toast, setToast] = useState(null);
+  const [showChangelog, setShowChangelog] = useState(false);
 
   // Set default sidebar visibility based on screen width
   useEffect(() => {
@@ -27,6 +30,17 @@ export default function App() {
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  // Track page views in Google Analytics on tab changes (SPA tracking)
+  useEffect(() => {
+    if (window.gtag) {
+      window.gtag('event', 'page_view', {
+        page_title: `SE Barru - ${activeTab.toUpperCase()}`,
+        page_path: `/${activeTab}`,
+        page_location: window.location.href
+      });
+    }
+  }, [activeTab]);
 
   // Auto close toast after 10 seconds
   useEffect(() => {
@@ -75,6 +89,12 @@ export default function App() {
 
   return (
     <>
+      {/* Version Popup (v1.2.1) */}
+      <VersionPopup
+        manualShow={showChangelog}
+        onManualClose={() => setShowChangelog(false)}
+      />
+
       {/* Background Ambient Glowing Blobs */}
       <div className="ambient-glow-1"></div>
       <div className="ambient-glow-2"></div>
@@ -95,6 +115,7 @@ export default function App() {
           setActiveTab={setActiveTab} 
           timestamp={timestamp}
           onClose={() => setSidebarVisible(false)}
+          onOpenChangelog={() => setShowChangelog(true)}
         />
 
         {/* Right Side: Main Content Area */}
@@ -155,6 +176,8 @@ export default function App() {
             <Admin onUploadSuccess={handleUploadComplete} />
           ) : activeTab === 'manajerial' ? (
             <Manajerial />
+          ) : activeTab === 'microsite' ? (
+            <MicrositeSidebar />
           ) : (
             <div className="glass-card" style={{ padding: '3rem 2rem', textAlign: 'center' }}>
               <i className="fa-solid fa-circle-question" style={{ fontSize: '3rem', color: 'var(--orange-primary)', marginBottom: '1rem' }}></i>
