@@ -2746,3 +2746,17 @@ header p {
     transform: none !important;
 }
 
+/* Statis Target Calculation Theme Override (Professional Blue) */
+body.mode-statis-active {
+    --orange-primary: #2563eb;
+    --orange-light: rgba(37, 99, 235, 0.06);
+    --orange-dark: #1d4ed8;
+    background: linear-gradient(135deg, #eff6ff 0%, #f1f5f9 100%) !important;
+}
+
+body.mode-statis-active .glass-card {
+    border-color: rgba(37, 99, 235, 0.09);
+    box-shadow: 0 8px 32px rgba(37, 99, 235, 0.02);
+}
+
+

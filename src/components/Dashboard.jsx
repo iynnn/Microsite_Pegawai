@@ -17,6 +17,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
 
   // PML Dashboard States
   const [dashboardMode, setDashboardMode] = useState('ppl'); // 'ppl' | 'pml'
+  const [calcMode, setCalcMode] = useState('dinamis'); // 'dinamis' | 'statis'
   const [pmlSearch, setPmlSearch] = useState('');
   const [activePml, setActivePml] = useState('');
   const [expandedPpl, setExpandedPpl] = useState({});
@@ -50,17 +51,19 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
     return (num || 0).toLocaleString('id-ID');
   };
 
-  const calculateProgressPercent = (total, open, draft) => {
-    if (!total || total === 0) return 0;
+  const calculateProgressPercent = (total, open, draft, staticTotal = null) => {
+    const denom = (calcMode === 'statis' && staticTotal) ? staticTotal : total;
+    if (!denom || denom === 0) return 0;
     const progress = total - (open || 0) - (draft || 0);
-    return Math.max(0, Math.min(100, (progress / total) * 100));
+    return Math.max(0, Math.min(100, (progress / denom) * 100));
   };
 
   // Group petugasData by PML (Pengawas Lapangan)
   const pmlGroups = useMemo(() => {
     const groups = {};
     petugasData.forEach(p => {
-      const pml = p.pml_name ? p.pml_name.trim() : 'Tanpa PML';
+      const pml = p.pml_name ? p.pml_name.trim() : '';
+      if (!pml || pml.toLowerCase() === 'tanpa pml') return; // Skip if empty or 'Tanpa PML'
       if (!groups[pml]) {
         groups[pml] = {
           pmlName: pml,
@@ -79,7 +82,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
       const rejectedCount = (p["REJECTED BY Pengawas"] || 0) + (p["REJECTED BY Admin Kabupaten"] || 0);
 
       groups[pml].pplCount += 1;
-      groups[pml].total += (p.total || 0);
+      groups[pml].total += (calcMode === 'statis' ? (p.total_static || p.total) : p.total) || 0;
       groups[pml].OPEN += (p.OPEN || 0);
       groups[pml].DRAFT += (p.DRAFT || 0);
       groups[pml].submitted += submittedCount;
@@ -93,7 +96,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
         submittedCount,
         approvedCount,
         rejectedCount,
-        progress: calculateProgressPercent(p.total, p.OPEN, p.DRAFT),
+        progress: calculateProgressPercent(p.total, p.OPEN, p.DRAFT, p.total_static),
         slsList: officerSls
       });
     });
@@ -105,11 +108,9 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
 
     // Convert to array and sort
     return Object.values(groups).sort((a, b) => {
-      if (a.pmlName === 'Tanpa PML') return 1;
-      if (b.pmlName === 'Tanpa PML') return -1;
       return a.pmlName.localeCompare(b.pmlName);
     });
-  }, [petugasData, slsData]);
+  }, [petugasData, slsData, calcMode]);
 
   // Manage dynamic background classes for PPL / PML modes on document body
   useEffect(() => {
@@ -122,6 +123,18 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
       document.body.classList.remove('mode-pml-active');
     };
   }, [dashboardMode]);
+
+  // Manage dynamic background classes for Statis / Dinamis calculation modes
+  useEffect(() => {
+    if (calcMode === 'statis') {
+      document.body.classList.add('mode-statis-active');
+    } else {
+      document.body.classList.remove('mode-statis-active');
+    }
+    return () => {
+      document.body.classList.remove('mode-statis-active');
+    };
+  }, [calcMode]);
 
   const filteredPmlGroups = useMemo(() => {
     if (!pmlSearch.trim()) return pmlGroups;
@@ -212,11 +225,10 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
   // 3. Stats Aggregations
   const stats = useMemo(() => {
     const { filteredSls, filteredPet } = filteredData;
-    
     const totalPet = filteredPet.length;
     const totalSlsCount = filteredSls.length;
-
     let totalTarget = 0;
+    let totalTargetDynamic = 0;
     let totalOpen = 0;
     let totalDraft = 0;
     let totalSubmitted = 0;
@@ -224,7 +236,9 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
     let totalRejected = 0;
 
     filteredSls.forEach(s => {
-      totalTarget += (s.totalRegion || 0);
+      const tgt = (calcMode === 'statis' ? (s.totalRegion_static || s.totalRegion) : s.totalRegion) || 0;
+      totalTarget += tgt;
+      totalTargetDynamic += (s.totalRegion || 0);
       totalOpen += (s.OPEN || 0);
       totalDraft += (s.DRAFT || 0);
       totalSubmitted += (s["SUBMITTED BY Pencacah"] || 0) + (s["SUBMITTED RESPONDENT"] || 0);
@@ -234,11 +248,11 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
 
     const overallProgress = dashboardMode === 'pml' 
       ? (totalApproved + totalRejected) 
-      : (totalTarget - totalOpen - totalDraft);
+      : (totalTargetDynamic - totalOpen - totalDraft);
 
     const overallPct = dashboardMode === 'pml'
       ? (totalTarget > 0 ? Math.max(0, Math.min(100, ((totalApproved + totalRejected) / totalTarget) * 100)) : 0)
-      : calculateProgressPercent(totalTarget, totalOpen, totalDraft);
+      : calculateProgressPercent(totalTargetDynamic, totalOpen, totalDraft, totalTarget);
 
     return {
       totalPet,
@@ -252,7 +266,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
       overallProgress,
       overallPct
     };
-  }, [filteredData, dashboardMode]);
+  }, [filteredData, dashboardMode, calcMode]);
 
   // 4. Officer Location array resolver
   const getOfficerLocationsArray = (username) => {
@@ -382,16 +396,17 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
     slsData.forEach(s => {
       const nmkec = s.nmkec || 'Kecamatan Tidak Diketahui';
       if (!kecMap[nmkec]) {
-        kecMap[nmkec] = { name: nmkec, total: 0, open: 0, draft: 0 };
+        kecMap[nmkec] = { name: nmkec, total: 0, total_static: 0, open: 0, draft: 0 };
       }
       kecMap[nmkec].total += (s.totalRegion || 0);
+      kecMap[nmkec].total_static += (s.totalRegion_static || s.totalRegion || 0);
       kecMap[nmkec].open += (s.OPEN || 0);
       kecMap[nmkec].draft += (s.DRAFT || 0);
     });
     return Object.values(kecMap)
-      .map(k => ({ ...k, pct: calculateProgressPercent(k.total, k.open, k.draft) }))
+      .map(k => ({ ...k, pct: calculateProgressPercent(k.total, k.open, k.draft, k.total_static) }))
       .sort((a, b) => b.pct - a.pct);
-  }, [slsData]);
+  }, [slsData, calcMode]);
 
   const desaSummaryList = useMemo(() => {
     const { filteredSls } = filteredData;
@@ -399,16 +414,17 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
     filteredSls.forEach(s => {
       const nmdesa = s.nmdesa || 'Nama Desa Tidak Diketahui';
       if (!desaMap[nmdesa]) {
-        desaMap[nmdesa] = { name: nmdesa, total: 0, open: 0, draft: 0 };
+        desaMap[nmdesa] = { name: nmdesa, total: 0, total_static: 0, open: 0, draft: 0 };
       }
       desaMap[nmdesa].total += (s.totalRegion || 0);
+      desaMap[nmdesa].total_static += (s.totalRegion_static || s.totalRegion || 0);
       desaMap[nmdesa].open += (s.OPEN || 0);
       desaMap[nmdesa].draft += (s.DRAFT || 0);
     });
     return Object.values(desaMap)
-      .map(d => ({ ...d, pct: calculateProgressPercent(d.total, d.open, d.draft) }))
+      .map(d => ({ ...d, pct: calculateProgressPercent(d.total, d.open, d.draft, d.total_static) }))
       .sort((a, b) => b.pct - a.pct);
-  }, [filteredData]);
+  }, [filteredData, calcMode]);
 
   // 9. Chart Rendering Logic with Chart.js
 
@@ -542,11 +558,11 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
     if (chartTab === 'petugas') {
       // 1. Data Prep for Petugas
       const petugasWithProgress = filteredPet.map(p => {
-        const pct = calculateProgressPercent(p.total, p.OPEN, p.DRAFT);
+        const pct = calculateProgressPercent(p.total, p.OPEN, p.DRAFT, p.total_static);
         const dokumen = (p.total || 0) - (p.OPEN || 0) - (p.DRAFT || 0);
         return {
           label: p.real_name || p.username.split('@')[0],
-          pml: p.pml_name || 'Tanpa PML',
+          pml: p.pml_name || '-',
           pct,
           dokumen: Math.max(0, dokumen),
         };
@@ -650,7 +666,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
     } else if (chartTab === 'sls') {
       // 2. Data Prep for SLS
       const slsWithProgress = filteredSls.map(s => {
-        const pct = calculateProgressPercent(s.totalRegion, s.OPEN, s.DRAFT);
+        const pct = calculateProgressPercent(s.totalRegion, s.OPEN, s.DRAFT, s.totalRegion_static);
         const dokumen = (s.totalRegion || 0) - (s.OPEN || 0) - (s.DRAFT || 0);
         return {
           label: (s.nmsls || String(s.regionCode).slice(-8)).replace('DUSUN', 'DS.').replace('KELOMPOK', 'KLP.'),
@@ -737,7 +753,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
       const topNPml    = [...pmlWithProgress].sort((a, b) => b[sortKey] - a[sortKey]).slice(0, chartTopN);
       const bottomNPml = [...pmlWithProgress].sort((a, b) => a[sortKey] - b[sortKey]).slice(0, chartTopN);
 
-      const metricLabel = chartMetric === 'dokumen' ? 'Dokumen Selesai' : 'Progress (%)';
+      const metricLabel = chartMetric === 'dokumen' ? 'Dokumen (Approved + Rejected)' : 'Progress Verifikasi (%)';
       const xScaleTop    = chartMetric === 'dokumen' ? { ticks: { padding: 8 }, grid: { color: 'rgba(15, 23, 42, 0.05)' } } : { min: 0, max: 100, ticks: { padding: 8 }, grid: { color: 'rgba(15, 23, 42, 0.05)' } };
       const xScaleBottom = chartMetric === 'dokumen' ? { ticks: { padding: 8 }, grid: { color: 'rgba(15, 23, 42, 0.05)' } } : { min: 0, max: 100, ticks: { padding: 8 }, grid: { color: 'rgba(15, 23, 42, 0.05)' } };
 
@@ -809,34 +825,92 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
         }
       });
     };
-  }, [filteredData, chartTab, chartMetric, chartTopN]);
+  }, [filteredData, chartTab, chartMetric, chartTopN, calcMode]);
 
   return (
     <>
       {/* Tab Mode Dashboard: Petugas vs Pengawas */}
       <div className="glass-card" style={{ padding: '0.75rem 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <i className="fa-solid fa-gauge-high" style={{ color: 'var(--orange-primary)', fontSize: '1.2rem' }}></i>
-          <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-main)' }}>Mode Tampilan Dashboard:</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <i className="fa-solid fa-gauge-high" style={{ color: 'var(--orange-primary)', fontSize: '1.2rem' }}></i>
+            <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-main)' }}>Mode Tampilan:</span>
+          </div>
+          <div className="charts-tabs" style={{ margin: 0 }}>
+            <button 
+              className={`charts-tab-btn ${dashboardMode === 'ppl' ? 'active' : ''}`}
+              style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}
+              onClick={() => handleSwitchMode('ppl')}
+            >
+              <i className="fa-solid fa-user-group" style={{ marginRight: '0.35rem' }}></i>
+              Petugas (PPL)
+            </button>
+            <button 
+              className={`charts-tab-btn ${dashboardMode === 'pml' ? 'active' : ''}`}
+              style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}
+              onClick={() => handleSwitchMode('pml')}
+            >
+              <i className="fa-solid fa-user-shield" style={{ marginRight: '0.35rem' }}></i>
+              Pengawas (PML)
+            </button>
+          </div>
         </div>
-        <div className="charts-tabs" style={{ margin: 0 }}>
-          <button 
-            className={`charts-tab-btn ${dashboardMode === 'ppl' ? 'active' : ''}`}
-            style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}
-            onClick={() => handleSwitchMode('ppl')}
-          >
-            <i className="fa-solid fa-user-group" style={{ marginRight: '0.35rem' }}></i>
-            Petugas (PPL)
-          </button>
-          <button 
-            className={`charts-tab-btn ${dashboardMode === 'pml' ? 'active' : ''}`}
-            style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}
-            onClick={() => handleSwitchMode('pml')}
-          >
-            <i className="fa-solid fa-user-shield" style={{ marginRight: '0.35rem' }}></i>
-            Pengawas (PML)
-          </button>
+
+        {/* Mode Perhitungan Toggle */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <i className="fa-solid fa-calculator" style={{ color: calcMode === 'statis' ? '#2563eb' : 'var(--orange-primary)', fontSize: '1.2rem' }}></i>
+            <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-main)' }}>Perhitungan Persentase:</span>
+          </div>
+          <div className="charts-tabs" style={{ margin: 0 }}>
+            <button 
+              className={`charts-tab-btn ${calcMode === 'dinamis' ? 'active' : ''}`}
+              style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}
+              onClick={() => setCalcMode('dinamis')}
+            >
+              <i className="fa-solid fa-arrow-trend-up" style={{ marginRight: '0.35rem' }}></i>
+              Dinamis (Harian)
+            </button>
+            <button 
+              className={`charts-tab-btn ${calcMode === 'statis' ? 'active' : ''}`}
+              style={{ 
+                padding: '0.5rem 1rem', 
+                fontSize: '0.85rem',
+                borderColor: calcMode === 'statis' ? '#2563eb' : 'transparent',
+                background: calcMode === 'statis' ? '#2563eb' : 'rgba(15, 23, 42, 0.03)',
+                color: calcMode === 'statis' ? '#fff' : 'var(--text-secondary)'
+              }}
+              onClick={() => setCalcMode('statis')}
+            >
+              <i className="fa-solid fa-anchor" style={{ marginRight: '0.35rem' }}></i>
+              Statis (Tetap)
+            </button>
+          </div>
         </div>
+      </div>
+
+      {/* Information Banner for Static Denominator */}
+      <div style={{
+        background: calcMode === 'statis' ? 'rgba(37, 99, 235, 0.04)' : 'rgba(15, 23, 42, 0.02)',
+        border: calcMode === 'statis' ? '1px solid rgba(37, 99, 235, 0.15)' : '1px solid rgba(15, 23, 42, 0.06)',
+        borderRadius: '12px',
+        padding: '0.65rem 1rem',
+        marginBottom: '1.25rem',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '0.5rem',
+        fontSize: '0.82rem',
+        color: calcMode === 'statis' ? '#1e40af' : 'var(--text-secondary)',
+        fontWeight: 500,
+        transition: 'all 0.25s ease'
+      }}>
+        <i className={`fa-solid ${calcMode === 'statis' ? 'fa-anchor' : 'fa-circle-info'}`} style={{ color: calcMode === 'statis' ? '#2563eb' : 'var(--orange-primary)' }}></i>
+        <span>
+          {calcMode === 'dinamis' 
+            ? 'Catatan: Pembagi untuk perhitungan mode Statis didasarkan pada data target baseline per 21 Juni 2026.'
+            : 'Perhitungan Statis Aktif: Persentase progress didasarkan pada data target baseline tetap per 21 Juni 2026.'
+          }
+        </span>
       </div>
 
       {/* Active Mode Notification Banner */}
@@ -963,10 +1037,13 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
           <div className="overall-progress-bar-fill" style={{ width: `${stats.overallPct}%` }}></div>
         </div>
         <div className="progress-subtext">
-          <span>{formatNumber(stats.overallProgress)} / {formatNumber(stats.totalTarget)} selesai</span>
+          <span>
+            {formatNumber(stats.overallProgress)} / {formatNumber(stats.totalTarget)}{' '}
+            {dashboardMode === 'pml' ? 'terverifikasi (Approved/Rejected)' : 'selesai'}
+          </span>
           <span>
             {dashboardMode === 'pml' 
-              ? 'Hanya status APPROVED & REJECTED' 
+              ? 'APPROVED or REJECTED by PML' 
               : 'Status selain OPEN & DRAFT'
             }
           </span>
@@ -1270,7 +1347,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
             <div className="chart-wrapper">
               <div className="chart-wrapper-header">
                 <span>
-                  Top Pengawas (PML) {chartMetric === 'dokumen' ? '(Dokumen Selesai Terbanyak)' : '(Progress Tertinggi)'}
+                  Top Pengawas (PML) {chartMetric === 'dokumen' ? '(Verifikasi Terbanyak)' : '(Progress Verifikasi Tertinggi)'}
                   {' '}<i className="fa-solid fa-arrow-trend-up" style={{ color: '#16a34a' }}></i>
                 </span>
                 <button
@@ -1279,7 +1356,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
                   onClick={() => downloadChart(
                     chartRefs.topPml,
                     'topPml',
-                    `Top Pengawas PML - ${chartMetric === 'dokumen' ? 'Dokumen Selesai Terbanyak' : 'Progress Tertinggi (%)'}`,
+                    `Top Pengawas PML - ${chartMetric === 'dokumen' ? 'Verifikasi Terbanyak' : 'Progress Verifikasi Tertinggi (%)'}`,
                     chartMetric
                   )}
                 >
@@ -1293,7 +1370,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
             <div className="chart-wrapper">
               <div className="chart-wrapper-header">
                 <span>
-                  Bottom Pengawas (PML) {chartMetric === 'dokumen' ? '(Dokumen Selesai Paling Sedikit)' : '(Progress Terendah)'}
+                  Bottom Pengawas (PML) {chartMetric === 'dokumen' ? '(Verifikasi Paling Sedikit)' : '(Progress Verifikasi Terendah)'}
                   {' '}<i className="fa-solid fa-arrow-trend-down" style={{ color: '#dc2626' }}></i>
                 </span>
                 <button
@@ -1302,7 +1379,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
                   onClick={() => downloadChart(
                     chartRefs.bottomPml,
                     'bottomPml',
-                    `Bottom Pengawas PML - ${chartMetric === 'dokumen' ? 'Dokumen Selesai Paling Sedikit' : 'Progress Terendah (%)'}`,
+                    `Bottom Pengawas PML - ${chartMetric === 'dokumen' ? 'Verifikasi Paling Sedikit' : 'Progress Verifikasi Terendah (%)'}`,
                     chartMetric
                   )}
                 >
@@ -1355,7 +1432,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
                 </div>
               ) : (
                 searchFilteredPetugas.map(p => {
-                  const pct = calculateProgressPercent(p.total, p.OPEN, p.DRAFT);
+                  const pct = calculateProgressPercent(p.total, p.OPEN, p.DRAFT, p.total_static);
                   const isActive = activePetugas === p.username;
                   const submittedCount = (p["SUBMITTED BY Pencacah"] || 0) + (p["SUBMITTED RESPONDENT"] || 0);
                   const approvedCount = p["APPROVED BY Pengawas"] || 0;
@@ -1428,7 +1505,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
                       <div className="petugas-card-stats">
                         <div className="mini-stat">
                           <div className="mini-stat-label">Target</div>
-                          <div className="mini-stat-val">{formatNumber(p.total)}</div>
+                          <div className="mini-stat-val">{formatNumber(calcMode === 'statis' ? (p.total_static || p.total) : p.total)}</div>
                         </div>
                         <div className="mini-stat">
                           <div className="mini-stat-label" style={{ color: 'var(--text-muted)' }}>Open</div>
@@ -1500,7 +1577,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
                   </div>
                 ) : (
                   searchFilteredSLS.map(s => {
-                    const pct = calculateProgressPercent(s.totalRegion, s.OPEN, s.DRAFT);
+                    const pct = calculateProgressPercent(s.totalRegion, s.OPEN, s.DRAFT, s.totalRegion_static);
                     const locLabel = [s.nmdesa, s.nmkec].filter(Boolean).join(', ');
 
                     return (
@@ -1532,7 +1609,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
                         <div className="status-grid">
                           <div className="status-item">
                             <div className="status-name">Total</div>
-                            <div className="status-val">{s.totalRegion || 0}</div>
+                            <div className="status-val">{calcMode === 'statis' ? (s.totalRegion_static || s.totalRegion || 0) : (s.totalRegion || 0)}</div>
                           </div>
                           <div className="status-item">
                             <div className="status-name">Open</div>
@@ -1589,7 +1666,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
                               </div>
                             </td>
                             <td style={{ textAlign: 'right', fontWeight: 600 }}>
-                              {formatNumber(finished)} / {formatNumber(d.total)}
+                              {formatNumber(finished)} / {formatNumber(calcMode === 'statis' ? (d.total_static || d.total) : d.total)}
                             </td>
                           </tr>
                         );
@@ -1623,7 +1700,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
                               </div>
                             </td>
                             <td style={{ textAlign: 'right', fontWeight: 600 }}>
-                              {formatNumber(finished)} / {formatNumber(k.total)}
+                              {formatNumber(finished)} / {formatNumber(calcMode === 'statis' ? (k.total_static || k.total) : k.total)}
                             </td>
                           </tr>
                         );
@@ -1906,7 +1983,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
                             </div>
                           ) : (
                             p.slsList.map(s => {
-                              const sPct = calculateProgressPercent(s.totalRegion, s.OPEN, s.DRAFT);
+                              const sPct = calculateProgressPercent(s.totalRegion, s.OPEN, s.DRAFT, s.totalRegion_static);
                               const sSubmitted = (s["SUBMITTED BY Pencacah"] || 0) + (s["SUBMITTED RESPONDENT"] || 0);
 
                               return (
@@ -1942,7 +2019,7 @@ export default function Dashboard({ petugasData = [], slsData = [] }) {
                                       <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>{sPct.toFixed(0)}%</span>
                                     </div>
                                     <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'flex', gap: '0.5rem', flexShrink: 0 }}>
-                                      <span>Tgt: <strong>{s.totalRegion}</strong></span>
+                                      <span>Tgt: <strong>{calcMode === 'statis' ? (s.totalRegion_static || s.totalRegion) : s.totalRegion}</strong></span>
                                       <span style={{ color: '#2563eb' }}>Sub: <strong>{sSubmitted}</strong></span>
                                       <span style={{ color: '#16a34a' }}>Appr: <strong>{s["APPROVED BY Pengawas"] || 0}</strong></span>
                                     </div>

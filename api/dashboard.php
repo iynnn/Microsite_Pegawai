@@ -17,14 +17,29 @@ try {
     // Pastikan seeding dijalankan jika db kosong
     seed_db_if_empty($pdo);
 
-    // 1. Fetch data petugas
+    // 1. Fetch static targets lookup
+    $static_petugas = [];
+    $stmt_s_pet = $pdo->query("SELECT * FROM petugas_static_targets");
+    while ($row = $stmt_s_pet->fetch()) {
+        $static_petugas[strtolower(trim($row['username']))] = (int)$row['total_static'];
+    }
+
+    $static_sls = [];
+    $stmt_s_sls = $pdo->query("SELECT * FROM sls_static_targets");
+    while ($row = $stmt_s_sls->fetch()) {
+        $static_sls[trim($row['region_code'])] = (int)$row['total_region_static'];
+    }
+
+    // 2. Fetch data petugas
     $stmt_petugas = $pdo->query("SELECT * FROM petugas");
     $petugas = [];
     while ($row = $stmt_petugas->fetch()) {
+        $email_lower = strtolower(trim($row['username']));
         $petugas[] = [
             'username' => $row['username'],
             'role' => $row['role'],
             'total' => (int)$row['total'],
+            'total_static' => isset($static_petugas[$email_lower]) ? $static_petugas[$email_lower] : 0,
             'OPEN' => (int)$row['open_count'],
             'DRAFT' => (int)$row['draft_count'],
             'SUBMITTED BY Pencacah' => (int)$row['submitted_by_pencacah'],
@@ -38,15 +53,17 @@ try {
         ];
     }
 
-    // 2. Fetch data SLS
+    // 3. Fetch data SLS
     $stmt_sls = $pdo->query("SELECT * FROM sls");
     $sls = [];
     while ($row = $stmt_sls->fetch()) {
+        $r_code = trim($row['region_code']);
         $sls[] = [
             'regionCode' => $row['region_code'],
             'username' => $row['username'],
             'role' => $row['role'],
             'totalRegion' => (int)$row['total_region'],
+            'totalRegion_static' => isset($static_sls[$r_code]) ? $static_sls[$r_code] : 0,
             'OPEN' => (int)$row['open_count'],
             'DRAFT' => (int)$row['draft_count'],
             'SUBMITTED BY Pencacah' => (int)$row['submitted_by_pencacah'],
@@ -62,15 +79,21 @@ try {
         ];
     }
 
-    // 3. Ambil data timestamp upload
+    // 4. Ambil data timestamp upload
     $ts_petugas = '';
     $ts_sls = '';
+    $ts_static_petugas = '';
+    $ts_static_sls = '';
     $stmt_meta = $pdo->query("SELECT * FROM upload_metadata");
     while ($row = $stmt_meta->fetch()) {
         if ($row['meta_key'] === 'last_upload_petugas') {
             $ts_petugas = $row['meta_value'];
         } elseif ($row['meta_key'] === 'last_upload_sls') {
             $ts_sls = $row['meta_value'];
+        } elseif ($row['meta_key'] === 'last_upload_target_petugas_static') {
+            $ts_static_petugas = $row['meta_value'];
+        } elseif ($row['meta_key'] === 'last_upload_target_sls_static') {
+            $ts_static_sls = $row['meta_value'];
         }
     }
 
@@ -88,7 +111,9 @@ try {
         'status' => 'success',
         'petugas' => $petugas,
         'sls' => $sls,
-        'timestamp' => $timestamp
+        'timestamp' => $timestamp,
+        'ts_static_petugas' => $ts_static_petugas,
+        'ts_static_sls' => $ts_static_sls
     ]);
 
 } catch (Exception $e) {

@@ -13,6 +13,7 @@ export default function Admin({ onUploadSuccess }) {
   // Database status states
   const [dbStatus, setDbStatus] = useState(null);
   const [dbLoading, setDbLoading] = useState(true);
+  const [exportLoading, setExportLoading] = useState(false);
 
   // Upload states - Petugas
   const [filePetugas, setFilePetugas] = useState(null);
@@ -25,7 +26,32 @@ export default function Admin({ onUploadSuccess }) {
   const [uploadingSls, setUploadingSls] = useState(false);
   const [msgSls, setMsgSls] = useState(null); // { type: 'success' | 'error', text: '' }
   const fileInputSlsRef = useRef(null);
-  const [dragOver, setDragOver] = useState({ petugas: false, sls: false });
+
+  // Upload states - Alokasi
+  const [fileAlokasi, setFileAlokasi] = useState(null);
+  const [uploadingAlokasi, setUploadingAlokasi] = useState(false);
+  const [msgAlokasi, setMsgAlokasi] = useState(null); // { type: 'success' | 'error', text: '' }
+  const fileInputAlokasiRef = useRef(null);
+
+  // Upload states - Target Statis Petugas
+  const [fileStaticPetugas, setFileStaticPetugas] = useState(null);
+  const [uploadingStaticPetugas, setUploadingStaticPetugas] = useState(false);
+  const [msgStaticPetugas, setMsgStaticPetugas] = useState(null);
+  const fileInputStaticPetugasRef = useRef(null);
+
+  // Upload states - Target Statis SLS
+  const [fileStaticSls, setFileStaticSls] = useState(null);
+  const [uploadingStaticSls, setUploadingStaticSls] = useState(false);
+  const [msgStaticSls, setMsgStaticSls] = useState(null);
+  const fileInputStaticSlsRef = useRef(null);
+
+  const [dragOver, setDragOver] = useState({ 
+    petugas: false, 
+    sls: false, 
+    alokasi: false, 
+    staticPetugas: false, 
+    staticSls: false 
+  });
 
   // Link management states
   const [adminSubTab, setAdminSubTab] = useState('csv_upload'); // 'csv_upload' | 'manage_links'
@@ -91,6 +117,170 @@ export default function Admin({ onUploadSuccess }) {
       });
     } finally {
       setDbLoading(false);
+    }
+  };
+
+  const handleDownloadXlsx = async (type) => {
+    setExportLoading(true);
+    try {
+      const res = await fetch(getApiUrl('dashboard.php'));
+      const data = await res.json();
+      if (data.status !== 'success') {
+        throw new Error(data.message || 'Gagal memuat data dari database.');
+      }
+
+      const wb = XLSX.utils.book_new();
+      const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+
+      if (type === 'petugas') {
+        // Prepare Petugas summary data
+        const petugasData = data.petugas.map(p => {
+          const finished = p.total - p.OPEN - p.DRAFT;
+          const pctDinamis = p.total > 0 ? Math.max(0, Math.min(100, (finished / p.total) * 100)) : 0;
+          const pctStatis = p.total_static > 0 ? Math.max(0, Math.min(100, (finished / p.total_static) * 100)) : 0;
+          return {
+            'Username Petugas': p.username,
+            'Nama Lengkap': p.real_name || '',
+            'Nama PML / Pengawas': p.pml_name || '',
+            'Role': p.role,
+            'Total Target Dinamis': p.total,
+            'Total Target Statis': p.total_static,
+            'Persentase Dinamis (%)': pctDinamis.toFixed(2) + '%',
+            'Persentase Statis (%)': pctStatis.toFixed(2) + '%',
+            'OPEN': p.OPEN,
+            'DRAFT': p.DRAFT,
+            'SUBMITTED BY Pencacah': p['SUBMITTED BY Pencacah'],
+            'SUBMITTED RESPONDENT': p['SUBMITTED RESPONDENT'],
+            'APPROVED BY Pengawas': p['APPROVED BY Pengawas'],
+            'REJECTED BY Pengawas': p['REJECTED BY Pengawas'],
+            'REJECTED BY Admin Kabupaten': p['REJECTED BY Admin Kabupaten'],
+            'REVOKED BY Pengawas': p['REVOKED BY Pengawas']
+          };
+        });
+
+        const ws = XLSX.utils.json_to_sheet(petugasData);
+        XLSX.utils.book_append_sheet(wb, ws, "Ringkasan Petugas");
+        XLSX.writeFile(wb, `data_monitoring_petugas_${dateStr}.xlsx`);
+      } else if (type === 'pml') {
+        // Prepare PML summary data by grouping petugasData
+        const groups = {};
+        data.petugas.forEach(p => {
+          const pml = p.pml_name ? p.pml_name.trim() : '';
+          if (!pml || pml.toLowerCase() === 'tanpa pml') return;
+          if (!groups[pml]) {
+            groups[pml] = {
+              pmlName: pml,
+              pplCount: 0,
+              totalDinamis: 0,
+              totalStatis: 0,
+              open: 0,
+              draft: 0,
+              submitted: 0,
+              approved: 0,
+              rejected: 0,
+              rejectedPml: 0,
+              rejectedAdmin: 0,
+              revoked: 0
+            };
+          }
+          const subCount = (p['SUBMITTED BY Pencacah'] || 0) + (p['SUBMITTED RESPONDENT'] || 0);
+          const appCount = p['APPROVED BY Pengawas'] || 0;
+          const rejCount = (p['REJECTED BY Pengawas'] || 0) + (p['REJECTED BY Admin Kabupaten'] || 0);
+
+          groups[pml].pplCount += 1;
+          groups[pml].totalDinamis += p.total || 0;
+          groups[pml].totalStatis += p.total_static || 0;
+          groups[pml].open += p.OPEN || 0;
+          groups[pml].draft += p.DRAFT || 0;
+          groups[pml].submitted += subCount;
+          groups[pml].approved += appCount;
+          groups[pml].rejected += rejCount;
+          groups[pml].rejectedPml += p['REJECTED BY Pengawas'] || 0;
+          groups[pml].rejectedAdmin += p['REJECTED BY Admin Kabupaten'] || 0;
+          groups[pml].revoked += p['REVOKED BY Pengawas'] || 0;
+        });
+
+        const pmlData = Object.values(groups).map(g => {
+          const finished = g.approved + g.rejected;
+          const pctDinamis = g.totalDinamis > 0 ? Math.max(0, Math.min(100, (finished / g.totalDinamis) * 100)) : 0;
+          const pctStatis = g.totalStatis > 0 ? Math.max(0, Math.min(100, (finished / g.totalStatis) * 100)) : 0;
+          return {
+            'Nama PML / Pengawas': g.pmlName,
+            'Jumlah PPL Under PML': g.pplCount,
+            'Total Target Dinamis': g.totalDinamis,
+            'Total Target Statis': g.totalStatis,
+            'Persentase Dinamis (%)': pctDinamis.toFixed(2) + '%',
+            'Persentase Statis (%)': pctStatis.toFixed(2) + '%',
+            'OPEN': g.open,
+            'DRAFT': g.draft,
+            'SUBMITTED BY Pencacah': g.submitted,
+            'APPROVED BY Pengawas': g.approved,
+            'REJECTED BY Pengawas': g.rejectedPml,
+            'REJECTED BY Admin Kabupaten': g.rejectedAdmin,
+            'REVOKED BY Pengawas': g.revoked
+          };
+        }).sort((a, b) => a['Nama PML / Pengawas'].localeCompare(b['Nama PML / Pengawas']));
+
+        const ws = XLSX.utils.json_to_sheet(pmlData);
+        XLSX.utils.book_append_sheet(wb, ws, "Ringkasan PML");
+        XLSX.writeFile(wb, `data_monitoring_pml_${dateStr}.xlsx`);
+      } else {
+        // Join SLS and Petugas data client-side
+        const petugasMap = {};
+        data.petugas.forEach(p => {
+          petugasMap[p.username] = p;
+        });
+
+        const completeData = data.sls.map(s => {
+          const p = petugasMap[s.username] || {};
+          const finished = s.totalRegion - s.OPEN - s.DRAFT;
+          const pctDinamis = s.totalRegion > 0 ? Math.max(0, Math.min(100, (finished / s.totalRegion) * 100)) : 0;
+          const pctStatis = s.totalRegion_static > 0 ? Math.max(0, Math.min(100, (finished / s.totalRegion_static) * 100)) : 0;
+          return {
+            'Kode SLS (16 Digit)': s.regionCode,
+            'Nama SLS': s.nmsls || '',
+            'Nama Desa': s.nmdesa || '',
+            'Nama Kecamatan': s.nmkec || '',
+            'Nama Kabupaten': s.nmkab || '',
+            'Username Petugas': s.username || '',
+            'Nama Lengkap Petugas': p.real_name || '',
+            'Nama PML / Pengawas': p.pml_name || '',
+            'Role': s.role,
+            'Total Target SLS Dinamis': s.totalRegion,
+            'Total Target SLS Statis': s.totalRegion_static,
+            'Persentase Dinamis (%)': pctDinamis.toFixed(2) + '%',
+            'Persentase Statis (%)': pctStatis.toFixed(2) + '%',
+            'OPEN': s.OPEN,
+            'DRAFT': s.DRAFT,
+            'SUBMITTED BY Pencacah': s['SUBMITTED BY Pencacah'],
+            'SUBMITTED RESPONDENT': s['SUBMITTED RESPONDENT'],
+            'APPROVED BY Pengawas': s['APPROVED BY Pengawas'],
+            'REJECTED BY Pengawas': s['REJECTED BY Pengawas'],
+            'REJECTED BY Admin Kabupaten': s['REJECTED BY Admin Kabupaten'],
+            'REVOKED BY Pengawas': s['REVOKED BY Pengawas']
+          };
+        });
+
+        const ws = XLSX.utils.json_to_sheet(completeData);
+        
+        // Force strings on the 16 digit region code to prevent scientific notation truncation in Excel
+        if (ws['!ref']) {
+          const range = XLSX.utils.decode_range(ws['!ref']);
+          for (let r = range.s.r + 1; r <= range.e.r; ++r) {
+            const cellRef = XLSX.utils.encode_cell({ r: r, c: 0 });
+            if (ws[cellRef]) {
+              ws[cellRef].t = 's'; // Force type string
+            }
+          }
+        }
+
+        XLSX.utils.book_append_sheet(wb, ws, "Detail SLS & Petugas");
+        XLSX.writeFile(wb, `data_monitoring_sls_petugas_${dateStr}.xlsx`);
+      }
+    } catch (err) {
+      alert(`Gagal mengunduh file Excel: ${err.message}`);
+    } finally {
+      setExportLoading(false);
     }
   };
 
@@ -185,7 +375,9 @@ export default function Admin({ onUploadSuccess }) {
     const isCsv = ext === 'csv';
     if (!isExcel && !isCsv) {
       const msg = { type: 'error', text: 'Format file tidak didukung. Gunakan CSV atau Excel (.xlsx/.xls).' };
-      if (type === 'petugas') setMsgPetugas(msg); else setMsgSls(msg);
+      if (type === 'petugas') setMsgPetugas(msg); 
+      else if (type === 'sls') setMsgSls(msg);
+      else setMsgAlokasi(msg);
       return;
     }
 
@@ -213,7 +405,11 @@ export default function Admin({ onUploadSuccess }) {
 
         if (rows.length < 2) {
           const msg = { type: 'error', text: 'File kosong atau tidak memiliki data yang cukup.' };
-          if (type === 'petugas') setMsgPetugas(msg); else setMsgSls(msg);
+          if (type === 'petugas') setMsgPetugas(msg); 
+          else if (type === 'sls') setMsgSls(msg);
+          else if (type === 'alokasi') setMsgAlokasi(msg);
+          else if (type === 'target_petugas_static') setMsgStaticPetugas(msg);
+          else setMsgStaticSls(msg);
           return;
         }
 
@@ -223,7 +419,10 @@ export default function Admin({ onUploadSuccess }) {
         // Target headers to be normalized to match php backend keys exactly
         const expectedHeaders = {
           petugas: ['username', 'role', 'total', 'OPEN', 'DRAFT', 'SUBMITTED BY Pencacah', 'SUBMITTED RESPONDENT', 'APPROVED BY Pengawas', 'REJECTED BY Pengawas', 'REJECTED BY Admin Kabupaten', 'REVOKED BY Pengawas'],
-          sls: ['regionCode', 'totalRegion', 'username', 'OPEN', 'DRAFT', 'SUBMITTED BY Pencacah', 'SUBMITTED RESPONDENT', 'APPROVED BY Pengawas', 'REJECTED BY Pengawas', 'REJECTED BY Admin Kabupaten', 'REVOKED BY Pengawas']
+          sls: ['regionCode', 'totalRegion', 'username', 'OPEN', 'DRAFT', 'SUBMITTED BY Pencacah', 'SUBMITTED RESPONDENT', 'APPROVED BY Pengawas', 'REJECTED BY Pengawas', 'REJECTED BY Admin Kabupaten', 'REVOKED BY Pengawas'],
+          alokasi: ['kdprov', 'kdkab', 'kdkec', 'kddesa', 'kdsls', 'kdsubsls', 'id_subsls', 'nmprov', 'nmkab', 'nmkec', 'nmdesa', 'nmsls', 'nmsubsls', 'PENGAWAS', 'PENCACAH', 'PML (ID Sobat)', 'PPL (ID Sobat)', 'No HP PML', 'No HP PPL'],
+          target_petugas_static: ['username', 'total'],
+          target_sls_static: ['regionCode', 'totalRegion', 'id_subsls', 'total']
         };
 
         // Match case-insensitively and normalize headers
@@ -246,15 +445,16 @@ export default function Admin({ onUploadSuccess }) {
           }
         }
 
-        // Find index of regionCode for SLS type
-        const regionCodeIndex = headers.indexOf('regionCode');
+        // Find index of regionCode for SLS type and id_subsls for alokasi type
+        const regionCodeIndex = headers.indexOf('regionCode') !== -1 ? headers.indexOf('regionCode') : headers.indexOf('id_subsls');
+        const idSubslsIndex = headers.indexOf('id_subsls');
 
         // Clean values, format scientific notation, strip single quote prefix
         const cleanDataRows = dataRows.map(row => {
           const newRow = [];
           for (let i = 0; i < headers.length; i++) {
             let val = row[i] !== undefined ? String(row[i]).trim() : '';
-            if (type === 'sls' && i === regionCodeIndex) {
+            if ((type === 'sls' && i === regionCodeIndex) || (type === 'alokasi' && i === idSubslsIndex) || (type === 'target_sls_static' && i === regionCodeIndex)) {
               // Strip surrounding double quotes if any
               if (val.startsWith('"') && val.endsWith('"')) {
                 val = val.slice(1, -1).trim();
@@ -302,13 +502,26 @@ export default function Admin({ onUploadSuccess }) {
         if (type === 'petugas') {
           setFilePetugas(csvFile);
           setMsgPetugas(null);
-        } else {
+        } else if (type === 'sls') {
           setFileSls(csvFile);
           setMsgSls(null);
+        } else if (type === 'alokasi') {
+          setFileAlokasi(csvFile);
+          setMsgAlokasi(null);
+        } else if (type === 'target_petugas_static') {
+          setFileStaticPetugas(csvFile);
+          setMsgStaticPetugas(null);
+        } else {
+          setFileStaticSls(csvFile);
+          setMsgStaticSls(null);
         }
       } catch (err) {
         const msg = { type: 'error', text: `Gagal memproses file: ${err.message}` };
-        if (type === 'petugas') setMsgPetugas(msg); else setMsgSls(msg);
+        if (type === 'petugas') setMsgPetugas(msg); 
+        else if (type === 'sls') setMsgSls(msg);
+        else if (type === 'alokasi') setMsgAlokasi(msg);
+        else if (type === 'target_petugas_static') setMsgStaticPetugas(msg);
+        else setMsgStaticSls(msg);
       }
     };
     reader.readAsArrayBuffer(file);
@@ -331,15 +544,30 @@ export default function Admin({ onUploadSuccess }) {
 
   // Upload handler
   const handleUpload = async (type) => {
-    const file = type === 'petugas' ? filePetugas : fileSls;
+    let file = null;
+    if (type === 'petugas') file = filePetugas;
+    else if (type === 'sls') file = fileSls;
+    else if (type === 'alokasi') file = fileAlokasi;
+    else if (type === 'target_petugas_static') file = fileStaticPetugas;
+    else if (type === 'target_sls_static') file = fileStaticSls;
+
     if (!file) return;
 
     if (type === 'petugas') {
       setUploadingPetugas(true);
       setMsgPetugas(null);
-    } else {
+    } else if (type === 'sls') {
       setUploadingSls(true);
       setMsgSls(null);
+    } else if (type === 'alokasi') {
+      setUploadingAlokasi(true);
+      setMsgAlokasi(null);
+    } else if (type === 'target_petugas_static') {
+      setUploadingStaticPetugas(true);
+      setMsgStaticPetugas(null);
+    } else {
+      setUploadingStaticSls(true);
+      setMsgStaticSls(null);
     }
 
     const formData = new FormData();
@@ -359,10 +587,22 @@ export default function Admin({ onUploadSuccess }) {
           setMsgPetugas({ type: 'success', text: successMsg });
           setFilePetugas(null);
           if (fileInputPetugasRef.current) fileInputPetugasRef.current.value = '';
-        } else {
+        } else if (type === 'sls') {
           setMsgSls({ type: 'success', text: successMsg });
           setFileSls(null);
           if (fileInputSlsRef.current) fileInputSlsRef.current.value = '';
+        } else if (type === 'alokasi') {
+          setMsgAlokasi({ type: 'success', text: successMsg });
+          setFileAlokasi(null);
+          if (fileInputAlokasiRef.current) fileInputAlokasiRef.current.value = '';
+        } else if (type === 'target_petugas_static') {
+          setMsgStaticPetugas({ type: 'success', text: successMsg });
+          setFileStaticPetugas(null);
+          if (fileInputStaticPetugasRef.current) fileInputStaticPetugasRef.current.value = '';
+        } else if (type === 'target_sls_static') {
+          setMsgStaticSls({ type: 'success', text: successMsg });
+          setFileStaticSls(null);
+          if (fileInputStaticSlsRef.current) fileInputStaticSlsRef.current.value = '';
         }
         // Refresh db counts
         fetchDbStatus();
@@ -370,7 +610,7 @@ export default function Admin({ onUploadSuccess }) {
         if (onUploadSuccess) {
           onUploadSuccess({
             type: 'success',
-            title: `Upload CSV ${type === 'petugas' ? 'Petugas' : 'SLS'} Berhasil`,
+            title: `Upload CSV ${type === 'petugas' ? 'Petugas' : (type === 'sls' ? 'SLS' : (type === 'alokasi' ? 'Alokasi' : 'Target Statis'))} Berhasil`,
             message: successMsg
           });
         }
@@ -381,21 +621,33 @@ export default function Admin({ onUploadSuccess }) {
       const errorMsg = e.message || 'Gagal mengunggah file.';
       if (type === 'petugas') {
         setMsgPetugas({ type: 'error', text: errorMsg });
-      } else {
+      } else if (type === 'sls') {
         setMsgSls({ type: 'error', text: errorMsg });
+      } else if (type === 'alokasi') {
+        setMsgAlokasi({ type: 'error', text: errorMsg });
+      } else if (type === 'target_petugas_static') {
+        setMsgStaticPetugas({ type: 'error', text: errorMsg });
+      } else {
+        setMsgStaticSls({ type: 'error', text: errorMsg });
       }
       if (onUploadSuccess) {
         onUploadSuccess({
           type: 'error',
-          title: `Upload CSV ${type === 'petugas' ? 'Petugas' : 'SLS'} Gagal`,
+          title: `Upload CSV ${type === 'petugas' ? 'Petugas' : (type === 'sls' ? 'SLS' : (type === 'alokasi' ? 'Alokasi' : 'Target Statis'))} Gagal`,
           message: errorMsg
         });
       }
     } finally {
       if (type === 'petugas') {
         setUploadingPetugas(false);
-      } else {
+      } else if (type === 'sls') {
         setUploadingSls(false);
+      } else if (type === 'alokasi') {
+        setUploadingAlokasi(false);
+      } else if (type === 'target_petugas_static') {
+        setUploadingStaticPetugas(false);
+      } else {
+        setUploadingStaticSls(false);
       }
     }
   };
@@ -821,6 +1073,130 @@ export default function Admin({ onUploadSuccess }) {
               </div>
             </div>
 
+            {/* Card Baru: Unduh Data Monitoring */}
+            {dbStatus?.connected && (
+              <div className="glass-card monitoring-download-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <h3 className="panel-title" style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0' }}>
+                  <i className="fa-solid fa-file-export" style={{ color: '#16a34a' }}></i> Unduh Data Monitoring
+                </h3>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.4, margin: '0' }}>
+                  Unduh data teraktual yang saat ini tersimpan di database untuk memantau petugas di setiap wilayah SLS.
+                </p>
+
+                <div style={{ background: 'rgba(15,23,42,0.02)', padding: '0.75rem', borderRadius: '8px', border: '1px solid rgba(15,23,42,0.05)', display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.8rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Update Data Petugas:</span>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>{dbStatus.last_upload_petugas || 'Belum diunggah'}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Update Data Wilayah (SLS):</span>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>{dbStatus.last_upload_sls || 'Belum diunggah'}</span>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.25rem' }}>
+                  {/* Complete data downloads */}
+                  <div>
+                    <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <i className="fa-solid fa-location-dot" style={{ fontSize: '0.75rem', color: '#16a34a' }}></i>
+                      <span>Data Lengkap Wilayah (SLS + Petugas):</span>
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <button 
+                        onClick={() => window.open(getApiUrl('export_csv.php?type=complete'), '_blank')}
+                        className="sidebar-item" 
+                        style={{ flex: 1, border: '1px solid rgba(22, 163, 74, 0.25)', background: 'rgba(22, 163, 74, 0.03)', padding: '0.65rem 0.5rem', borderRadius: '10px', height: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', cursor: 'pointer' }}
+                        title="Unduh format CSV (Delimiter titik koma)"
+                      >
+                        <i className="fa-solid fa-file-csv" style={{ color: '#16a34a', fontSize: '0.95rem' }}></i>
+                        <span style={{ fontSize: '0.8rem', fontWeight: 500 }}>Unduh CSV</span>
+                      </button>
+                      <button 
+                        onClick={() => handleDownloadXlsx('complete')}
+                        disabled={exportLoading}
+                        className="sidebar-item" 
+                        style={{ flex: 1, border: '1px solid rgba(37, 99, 235, 0.25)', background: 'rgba(37, 99, 235, 0.03)', padding: '0.65rem 0.5rem', borderRadius: '10px', height: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', cursor: 'pointer' }}
+                        title="Unduh format Excel XLSX asli"
+                      >
+                        {exportLoading ? (
+                          <div className="loading-spinner" style={{ width: '12px', height: '12px', borderWidth: '1.5px' }}></div>
+                        ) : (
+                          <i className="fa-solid fa-file-excel" style={{ color: '#2563eb', fontSize: '0.95rem' }}></i>
+                        )}
+                        <span style={{ fontSize: '0.8rem', fontWeight: 500 }}>Unduh XLSX</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Summary data downloads */}
+                  <div>
+                    <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <i className="fa-solid fa-user-gear" style={{ fontSize: '0.75rem', color: 'var(--orange-primary)' }}></i>
+                      <span>Ringkasan Progres Petugas:</span>
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <button 
+                        onClick={() => window.open(getApiUrl('export_csv.php?type=petugas'), '_blank')}
+                        className="sidebar-item" 
+                        style={{ flex: 1, border: '1px solid rgba(255, 102, 0, 0.15)', background: 'rgba(255, 102, 0, 0.02)', padding: '0.65rem 0.5rem', borderRadius: '10px', height: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', cursor: 'pointer' }}
+                        title="Unduh format CSV (Delimiter titik koma)"
+                      >
+                        <i className="fa-solid fa-file-csv" style={{ color: 'var(--orange-primary)', fontSize: '0.95rem' }}></i>
+                        <span style={{ fontSize: '0.8rem', fontWeight: 500 }}>Unduh CSV</span>
+                      </button>
+                      <button 
+                        onClick={() => handleDownloadXlsx('petugas')}
+                        disabled={exportLoading}
+                        className="sidebar-item" 
+                        style={{ flex: 1, border: '1px solid rgba(37, 99, 235, 0.25)', background: 'rgba(37, 99, 235, 0.03)', padding: '0.65rem 0.5rem', borderRadius: '10px', height: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', cursor: 'pointer' }}
+                        title="Unduh format Excel XLSX asli"
+                      >
+                        {exportLoading ? (
+                          <div className="loading-spinner" style={{ width: '12px', height: '12px', borderWidth: '1.5px' }}></div>
+                        ) : (
+                          <i className="fa-solid fa-file-excel" style={{ color: '#2563eb', fontSize: '0.95rem' }}></i>
+                        )}
+                        <span style={{ fontSize: '0.8rem', fontWeight: 500 }}>Unduh XLSX</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* PML summary data downloads */}
+                  <div>
+                    <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <i className="fa-solid fa-user-shield" style={{ fontSize: '0.75rem', color: '#8b5cf6' }}></i>
+                      <span>Ringkasan Progres Pengawas (PML):</span>
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <button 
+                        onClick={() => window.open(getApiUrl('export_csv.php?type=pml'), '_blank')}
+                        className="sidebar-item" 
+                        style={{ flex: 1, border: '1px solid rgba(139, 92, 246, 0.25)', background: 'rgba(139, 92, 246, 0.03)', padding: '0.65rem 0.5rem', borderRadius: '10px', height: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', cursor: 'pointer' }}
+                        title="Unduh format CSV (Delimiter titik koma)"
+                      >
+                        <i className="fa-solid fa-file-csv" style={{ color: '#8b5cf6', fontSize: '0.95rem' }}></i>
+                        <span style={{ fontSize: '0.8rem', fontWeight: 500 }}>Unduh CSV</span>
+                      </button>
+                      <button 
+                        onClick={() => handleDownloadXlsx('pml')}
+                        disabled={exportLoading}
+                        className="sidebar-item" 
+                        style={{ flex: 1, border: '1px solid rgba(37, 99, 235, 0.25)', background: 'rgba(37, 99, 235, 0.03)', padding: '0.65rem 0.5rem', borderRadius: '10px', height: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', cursor: 'pointer' }}
+                        title="Unduh format Excel XLSX asli"
+                      >
+                        {exportLoading ? (
+                          <div className="loading-spinner" style={{ width: '12px', height: '12px', borderWidth: '1.5px' }}></div>
+                        ) : (
+                          <i className="fa-solid fa-file-excel" style={{ color: '#2563eb', fontSize: '0.95rem' }}></i>
+                        )}
+                        <span style={{ fontSize: '0.8rem', fontWeight: 500 }}>Unduh XLSX</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Card 2: Download Template CSV */}
             <div className="glass-card templates-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <h3 className="panel-title" style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0' }}>
@@ -1019,8 +1395,264 @@ export default function Admin({ onUploadSuccess }) {
               )}
             </div>
 
+            {/* Card 5: Upload Alokasi Petugas & SLS */}
+            <div className="glass-card upload-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <h3 className="panel-title" style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0' }}>
+                <i className="fa-solid fa-people-arrows" style={{ color: 'var(--orange-primary)' }}></i> Unggah Alokasi Petugas & SLS (PPL/PML)
+              </h3>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0' }}>
+                File CSV alokasi petugas terbaru untuk mengubah nama PML, PPL, dan pemetaan wilayah SLS tugasnya secara otomatis.
+              </p>
+
+              <div
+                className={`upload-zone ${dragOver.alokasi ? 'drag-over' : ''}`}
+                onClick={() => fileInputAlokasiRef.current && fileInputAlokasiRef.current.click()}
+                onDragOver={(e) => { e.preventDefault(); setDragOver(p => ({ ...p, alokasi: true })); }}
+                onDragLeave={() => setDragOver(p => ({ ...p, alokasi: false }))}
+                onDrop={(e) => handleDrop(e, 'alokasi')}
+              >
+                <i className="fa-solid fa-cloud-arrow-up upload-icon"></i>
+                {fileAlokasi ? (
+                  <div>
+                    <div className="file-info" style={{ color: '#16a34a', fontWeight: 600 }}>
+                      <i className="fa-solid fa-circle-check" style={{ marginRight: '0.35rem' }}></i>
+                      {fileAlokasi.name}
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                      {(fileAlokasi.size / 1024).toFixed(1)} KB — Klik untuk mengganti file
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="file-info">Seret file ke sini atau klik untuk memilih</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                      Format yang didukung: <code>.csv</code> atau <code>.xlsx</code> / <code>.xls</code>
+                    </div>
+                  </div>
+                )}
+                <input
+                  type="file"
+                  accept=".csv,.xlsx,.xls"
+                  ref={fileInputAlokasiRef}
+                  style={{ display: 'none' }}
+                  onChange={(e) => handleFileChange(e, 'alokasi')}
+                />
+              </div>
+
+              {msgAlokasi && (
+                <div className={`alert-message ${msgAlokasi.type}`}>
+                  <i className={msgAlokasi.type === 'success' ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark'}></i>
+                  <span>{msgAlokasi.text}</span>
+                </div>
+              )}
+
+              {fileAlokasi && (
+                <div style={{ display: 'flex', gap: '0.65rem' }}>
+                  <button
+                    onClick={() => handleUpload('alokasi')}
+                    disabled={uploadingAlokasi}
+                    className="upload-btn"
+                    style={{ flex: 1, padding: '0.65rem' }}
+                  >
+                    {uploadingAlokasi ? (
+                      <><div className="loading-spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderTopColor: '#fff' }}></div><span>Mengunggah...</span></>
+                    ) : (
+                      <><i className="fa-solid fa-upload"></i><span>Unggah & Sinkronisasi DB</span></>
+                    )}
+                  </button>
+                  <button
+                    className="reset-filter-btn"
+                    style={{ padding: '0.65rem 1rem', fontSize: '0.85rem', margin: 0 }}
+                    onClick={() => {
+                      setFileAlokasi(null);
+                      if (fileInputAlokasiRef.current) fileInputAlokasiRef.current.value = '';
+                      setMsgAlokasi(null);
+                    }}
+                    disabled={uploadingAlokasi}
+                    title="Batalkan pilihan file"
+                  >
+                    <i className="fa-solid fa-trash-can"></i> Hapus
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Divider / Subheader untuk Target Statis */}
+            <div style={{ borderTop: '2px dashed rgba(15, 23, 42, 0.08)', margin: '1.5rem 0' }}></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
+              <i className="fa-solid fa-anchor" style={{ color: '#2563eb', fontSize: '1.1rem' }}></i>
+              <span style={{ fontWeight: 700, fontSize: '1rem', color: '#1e3a8a' }}>Konfigurasi Target Statis (Baseline)</span>
+            </div>
+
+            {/* Card 6: Upload Target Statis Petugas */}
+            <div className="glass-card upload-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem', borderLeft: '4px solid #2563eb' }}>
+              <h3 className="panel-title" style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0' }}>
+                <i className="fa-solid fa-circle-user" style={{ color: '#2563eb' }}></i> Unggah Target Statis Petugas (PPL)
+              </h3>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0' }}>
+                File CSV baseline target petugas (berisi kolom <code>username</code> dan <code>total</code>) untuk acuan target tetap.
+              </p>
+
+              <div
+                className={`upload-zone ${dragOver.staticPetugas ? 'drag-over' : ''}`}
+                style={{ borderColor: 'rgba(37, 99, 235, 0.25)' }}
+                onClick={() => fileInputStaticPetugasRef.current && fileInputStaticPetugasRef.current.click()}
+                onDragOver={(e) => { e.preventDefault(); setDragOver(p => ({ ...p, staticPetugas: true })); }}
+                onDragLeave={() => setDragOver(p => ({ ...p, staticPetugas: false }))}
+                onDrop={(e) => handleDrop(e, 'target_petugas_static')}
+              >
+                <i className="fa-solid fa-anchor upload-icon" style={{ color: 'rgba(37, 99, 235, 0.4)' }}></i>
+                {fileStaticPetugas ? (
+                  <div>
+                    <div className="file-info" style={{ color: '#2563eb', fontWeight: 600 }}>
+                      <i className="fa-solid fa-circle-check" style={{ marginRight: '0.35rem' }}></i>
+                      {fileStaticPetugas.name}
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                      {(fileStaticPetugas.size / 1024).toFixed(1)} KB — Klik untuk mengganti file
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="file-info">Seret file ke sini atau klik untuk memilih</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                      Format yang didukung: <code>.csv</code> atau <code>.xlsx</code> / <code>.xls</code>
+                    </div>
+                  </div>
+                )}
+                <input
+                  type="file"
+                  accept=".csv,.xlsx,.xls"
+                  ref={fileInputStaticPetugasRef}
+                  style={{ display: 'none' }}
+                  onChange={(e) => handleFileChange(e, 'target_petugas_static')}
+                />
+              </div>
+
+              {msgStaticPetugas && (
+                <div className={`alert-message ${msgStaticPetugas.type}`}>
+                  <i className={msgStaticPetugas.type === 'success' ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark'}></i>
+                  <span>{msgStaticPetugas.text}</span>
+                </div>
+              )}
+
+              {fileStaticPetugas && (
+                <div style={{ display: 'flex', gap: '0.65rem' }}>
+                  <button
+                    onClick={() => handleUpload('target_petugas_static')}
+                    disabled={uploadingStaticPetugas}
+                    className="upload-btn"
+                    style={{ flex: 1, padding: '0.65rem', background: '#2563eb' }}
+                  >
+                    {uploadingStaticPetugas ? (
+                      <><div className="loading-spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderTopColor: '#fff' }}></div><span>Mengunggah...</span></>
+                    ) : (
+                      <><i className="fa-solid fa-upload"></i><span>Unggah Target Statis</span></>
+                    )}
+                  </button>
+                  <button
+                    className="reset-filter-btn"
+                    style={{ padding: '0.65rem 1rem', fontSize: '0.85rem', margin: 0 }}
+                    onClick={() => {
+                      setFileStaticPetugas(null);
+                      if (fileInputStaticPetugasRef.current) fileInputStaticPetugasRef.current.value = '';
+                      setMsgStaticPetugas(null);
+                    }}
+                    disabled={uploadingStaticPetugas}
+                    title="Batalkan pilihan file"
+                  >
+                    <i className="fa-solid fa-trash-can"></i> Hapus
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Card 7: Upload Target Statis SLS */}
+            <div className="glass-card upload-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem', borderLeft: '4px solid #2563eb' }}>
+              <h3 className="panel-title" style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0' }}>
+                <i className="fa-solid fa-map-location-dot" style={{ color: '#2563eb' }}></i> Unggah Target Statis SLS
+              </h3>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0' }}>
+                File CSV baseline target SLS (berisi kolom <code>regionCode</code> dan <code>totalRegion</code>) untuk acuan target tetap.
+              </p>
+
+              <div
+                className={`upload-zone ${dragOver.staticSls ? 'drag-over' : ''}`}
+                style={{ borderColor: 'rgba(37, 99, 235, 0.25)' }}
+                onClick={() => fileInputStaticSlsRef.current && fileInputStaticSlsRef.current.click()}
+                onDragOver={(e) => { e.preventDefault(); setDragOver(p => ({ ...p, staticSls: true })); }}
+                onDragLeave={() => setDragOver(p => ({ ...p, staticSls: false }))}
+                onDrop={(e) => handleDrop(e, 'target_sls_static')}
+              >
+                <i className="fa-solid fa-anchor upload-icon" style={{ color: 'rgba(37, 99, 235, 0.4)' }}></i>
+                {fileStaticSls ? (
+                  <div>
+                    <div className="file-info" style={{ color: '#2563eb', fontWeight: 600 }}>
+                      <i className="fa-solid fa-circle-check" style={{ marginRight: '0.35rem' }}></i>
+                      {fileStaticSls.name}
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                      {(fileStaticSls.size / 1024).toFixed(1)} KB — Klik untuk mengganti file
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="file-info">Seret file ke sini atau klik untuk memilih</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                      Format yang didukung: <code>.csv</code> atau <code>.xlsx</code> / <code>.xls</code>
+                    </div>
+                  </div>
+                )}
+                <input
+                  type="file"
+                  accept=".csv,.xlsx,.xls"
+                  ref={fileInputStaticSlsRef}
+                  style={{ display: 'none' }}
+                  onChange={(e) => handleFileChange(e, 'target_sls_static')}
+                />
+              </div>
+
+              {msgStaticSls && (
+                <div className={`alert-message ${msgStaticSls.type}`}>
+                  <i className={msgStaticSls.type === 'success' ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark'}></i>
+                  <span>{msgStaticSls.text}</span>
+                </div>
+              )}
+
+              {fileStaticSls && (
+                <div style={{ display: 'flex', gap: '0.65rem' }}>
+                  <button
+                    onClick={() => handleUpload('target_sls_static')}
+                    disabled={uploadingStaticSls}
+                    className="upload-btn"
+                    style={{ flex: 1, padding: '0.65rem', background: '#2563eb' }}
+                  >
+                    {uploadingStaticSls ? (
+                      <><div className="loading-spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderTopColor: '#fff' }}></div><span>Mengunggah...</span></>
+                    ) : (
+                      <><i className="fa-solid fa-upload"></i><span>Unggah Target Statis</span></>
+                    )}
+                  </button>
+                  <button
+                    className="reset-filter-btn"
+                    style={{ padding: '0.65rem 1rem', fontSize: '0.85rem', margin: 0 }}
+                    onClick={() => {
+                      setFileStaticSls(null);
+                      if (fileInputStaticSlsRef.current) fileInputStaticSlsRef.current.value = '';
+                      setMsgStaticSls(null);
+                    }}
+                    disabled={uploadingStaticSls}
+                    title="Batalkan pilihan file"
+                  >
+                    <i className="fa-solid fa-trash-can"></i> Hapus
+                  </button>
+                </div>
+              )}
+            </div>
+
           </div>
         </div>
+
       ) : (
         /* Kelola Tautan Manajerial Tab */
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>

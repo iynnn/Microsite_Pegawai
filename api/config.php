@@ -2,20 +2,32 @@
 // api/config.php
 date_default_timezone_set('Asia/Makassar');
 
+// --- DATABASE CONFIGURATION ---
+// Sesuaikan kredensial di bawah ini apabila dideploy ke server produksi (misal: cPanel/Hosting)
+define('DB_HOST', 'localhost');
+define('DB_PORT', '3306');
+define('DB_USER', 'root');
+define('DB_PASS', 'root'); // Masukkan password database Anda
 define('DB_NAME', 'microsite_pegawai');
+
+// define('DB_USER', 'barrustat7300_dbuser');
+// define('DB_PASS', 'cotoMakassar90');
+// define('DB_NAME', 'barrustat7300_microsite_pegawai');
 
 /**
  * Mendapatkan koneksi PDO ke database MySQL dengan sistem auto-fallback kredensial
  */
 function get_db_connection() {
     $configs = [
-        // MAMP default (port 8889, root/root)
+        // Kredensial Produksi Kustom Utama
+        ['host' => DB_HOST, 'port' => DB_PORT, 'user' => DB_USER, 'pass' => DB_PASS],
+        // Fallback default MAMP (port 8889, root/root)
         ['host' => '127.0.0.1', 'port' => '8889', 'user' => 'root', 'pass' => 'root'],
         ['host' => 'localhost', 'port' => '8889', 'user' => 'root', 'pass' => 'root'],
-        // Standar / XAMPP (port 3306, root/no password)
+        // Fallback default XAMPP / Standar (port 3306, root/no password)
         ['host' => '127.0.0.1', 'port' => '3306', 'user' => 'root', 'pass' => ''],
         ['host' => 'localhost', 'port' => '3306', 'user' => 'root', 'pass' => ''],
-        // Standar dengan password (port 3306, root/root)
+        // Fallback standar dengan password (port 3306, root/root)
         ['host' => '127.0.0.1', 'port' => '3306', 'user' => 'root', 'pass' => 'root'],
         ['host' => 'localhost', 'port' => '3306', 'user' => 'root', 'pass' => 'root']
     ];
@@ -145,6 +157,23 @@ function create_tables_if_not_exist($pdo) {
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ");
+
+    // Tabel Target Statis Petugas (PPL)
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS petugas_static_targets (
+            username VARCHAR(150) PRIMARY KEY,
+            total_static INT DEFAULT 0
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    // Tabel Target Statis SLS
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS sls_static_targets (
+            region_code VARCHAR(50) PRIMARY KEY,
+            total_region_static INT DEFAULT 0
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
 
     // Seeding awal data kategori manajerial jika kosong
     seed_categories_if_empty($pdo);
